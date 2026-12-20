@@ -14,16 +14,16 @@ const TILE_HEIGHT = 0.36
 const TILE_TOP_OFFSET = TILE_HEIGHT / 2
 
 const PARTY_TILE_THEME = {
-  start: { bg: '#183329', accent: '#3ecf8e', tag: 'GO' },
-  blue: { bg: '#192c47', accent: '#4ba3e3', tag: '+3' },
-  red: { bg: '#381c21', accent: '#f26457', tag: '-3' },
-  shop: { bg: '#143336', accent: '#2dd4bf', tag: 'SHOP' },
-  item: { bg: '#162b3d', accent: '#38bdf8', tag: 'ITEM' },
-  lucky: { bg: '#173324', accent: '#3ecf8e', tag: 'LUCKY' },
-  unlucky: { bg: '#362516', accent: '#f59e0b', tag: 'OOPS' },
-  event: { bg: '#261f3d', accent: '#a78bfa', tag: 'EVENT' },
-  chanceTime: { bg: '#381c33', accent: '#f472b6', tag: 'CHANCE' },
-  bowser: { bg: '#3d1518', accent: '#ef4444', tag: 'BOWSER' },
+  start: { bg: '#FACC15', accent: '#FEF08A', tag: 'GO' },
+  blue: { bg: '#2563EB', accent: '#60A5FA', tag: '+3' },
+  red: { bg: '#EF4444', accent: '#FCA5A5', tag: '-3' },
+  shop: { bg: '#10B981', accent: '#A7F3D0', tag: 'SHOP' },
+  item: { bg: '#06B6D4', accent: '#A5F3FC', tag: 'ITEM' },
+  lucky: { bg: '#10B981', accent: '#6EE7B7', tag: 'LUCKY' },
+  unlucky: { bg: '#F59E0B', accent: '#FDE68A', tag: 'OOPS' },
+  event: { bg: '#8B5CF6', accent: '#DDD6FE', tag: 'EVENT' },
+  chanceTime: { bg: '#EC4899', accent: '#FBCFE8', tag: 'CHANCE' },
+  bowser: { bg: '#DC2626', accent: '#FCA5A5', tag: 'BOWSER' },
 }
 
 const BEACON_TYPES = new Set(['shop', 'item', 'event', 'chanceTime', 'bowser'])
@@ -238,6 +238,7 @@ export default function PartyBoard3D({
   players,
   activePlayerId,
   starNodeId,
+  starDropTrigger = 0,
   gimmickState = {},
   cameraMode,
   theme = 'obsidian',
@@ -254,6 +255,7 @@ export default function PartyBoard3D({
   const flyInActiveRef = useRef(true)
   const pawnEntriesRef = useRef(new Map())
   const coinEntriesRef = useRef(new Map())
+  const starDropRef = useRef({ active: false, startMs: 0, burstFired: false })
 
   const cameraModeRef = useRef(cameraMode)
   const activePlayerIdRef = useRef(activePlayerId)
@@ -262,6 +264,9 @@ export default function PartyBoard3D({
 
   useEffect(() => {
     if (cameraModeRef.current !== cameraMode) {
+      flyInActiveRef.current = false
+    }
+    if (cameraMode === 'panorama' || cameraMode === 'starFocus') {
       flyInActiveRef.current = false
     }
     cameraModeRef.current = cameraMode
@@ -274,6 +279,15 @@ export default function PartyBoard3D({
   useEffect(() => {
     starNodeIdRef.current = starNodeId
   }, [starNodeId])
+
+  useEffect(() => {
+    if (!starDropTrigger) return
+    starDropRef.current = {
+      active: true,
+      startMs: performance.now(),
+      burstFired: false,
+    }
+  }, [starDropTrigger])
 
   useEffect(() => {
     gimmickRef.current = gimmickState
@@ -905,15 +919,37 @@ export default function PartyBoard3D({
         posAttr.needsUpdate = true
       }
 
-      // Position & animate 3D Golden Star
+      // Position & animate 3D Golden Star (including float-down drop-in reveal!)
       if (starGroupRef.current && starNodeIdRef.current !== null) {
         const sp = nodeToWorld(board, starNodeIdRef.current)
+        let dropOffset = 0
+        let spinSpeed = 2.2
+        const drop = starDropRef.current
+        if (drop.active) {
+          const DROP_MS = 1050
+          const dtDrop = Math.min(1, (nowMs - drop.startMs) / DROP_MS)
+          // Smooth ease-out with subtle landing bounce
+          const ease = 1 - Math.pow(1 - dtDrop, 3)
+          dropOffset = (1 - ease) * 9.5
+          spinSpeed = 2.2 + (1 - ease) * 7.5
+          if (dtDrop >= 0.92 && !drop.burstFired) {
+            drop.burstFired = true
+            burstSystem.spawnBurst(
+              new THREE.Vector3(sp.x, sp.y + 0.95, sp.z),
+              0xfacc15,
+              28,
+            )
+          }
+          if (dtDrop >= 1) {
+            drop.active = false
+          }
+        }
         starGroupRef.current.position.set(
           sp.x,
-          sp.y + 1.05 + Math.sin(elapsed * 3.1) * 0.18,
+          sp.y + 1.05 + dropOffset + Math.sin(elapsed * 3.1) * 0.16,
           sp.z,
         )
-        starCore.rotation.y = elapsed * 2.2
+        starCore.rotation.y = elapsed * spinSpeed
         starRing.rotation.x = elapsed * 1.6
         starRing.rotation.y = elapsed * 1.1
       }
@@ -955,9 +991,29 @@ export default function PartyBoard3D({
         if (isActive) activePawnPos = entry.mesh.position
       }
 
-      // Opening Fly-In -> Smooth Follow / Overview Camera
+      // Opening Fly-In -> Smooth StarFocus / Panorama / Follow / Overview Camera
       const isWideTrain = boardId === 'gildedExpress'
-      if (flyInActiveRef.current) {
+      if (cameraModeRef.current === 'starFocus' && starNodeIdRef.current !== null) {
+        const sp = nodeToWorld(board, starNodeIdRef.current)
+        const sway = Math.sin(elapsed * 0.9) * 1.4
+        desiredCamPos.set(sp.x + sway, sp.y + 6.6, sp.z + 7.8)
+        desiredLook.set(sp.x, sp.y + 1.15, sp.z)
+        camera.position.lerp(desiredCamPos, 0.085)
+        lookTarget.lerp(desiredLook, 0.11)
+      } else if (cameraModeRef.current === 'panorama') {
+        const orbitAngle = elapsed * 0.24
+        const isPortrait = camera.aspect < 0.92
+        const radius = isPortrait ? 23.5 : isWideTrain ? 22.5 : 19.8
+        const camY = isPortrait ? 19.5 : isWideTrain ? 14.2 : 14.8
+        desiredCamPos.set(
+          Math.sin(orbitAngle) * radius,
+          camY + Math.sin(elapsed * 0.55) * 0.75,
+          Math.cos(orbitAngle) * radius,
+        )
+        desiredLook.set(0, 0.85, 0)
+        camera.position.lerp(desiredCamPos, 0.06)
+        lookTarget.lerp(desiredLook, 0.08)
+      } else if (flyInActiveRef.current) {
         const ft = Math.min(1, (nowMs - flyInStartMs) / FLY_IN_MS)
         const ease = 1 - Math.pow(1 - ft, 3)
         const sweepAngle = (1 - ease) * 0.85

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ChanceTimeModal from '../../components/ChanceTimeModal'
 import DiceOverlay from '../../components/DiceOverlay'
+import DuelModal from '../../components/DuelModal'
 import {
   CameraIcon,
   CoinIcon,
   CrownIcon,
   DiceIcon,
+  DuelIcon,
   ItemIcon,
+  ShopIcon,
   StarIcon,
   TrophyIcon,
   VolumeOffIcon,
@@ -52,7 +55,80 @@ import PartyBoard3D from './PartyBoard3D'
 
 const CAMERA_STORAGE_KEY = 'pbh_camera_mode'
 
-const PARTY_SHOP_ITEMS = getShopItemsForMode('party')
+const HOMESTRETCH_TWISTS = [
+  {
+    id: 'doubleSpaces',
+    title: 'Double Spaces!',
+    badge: 'Permanent',
+    description: 'All Blue spaces pay +6 coins and Red spaces take -6 coins for the rest of the match!',
+  },
+  {
+    id: 'coinShower',
+    title: 'Coin Shower!',
+    badge: '9 Gold Coins',
+    description: 'Scatters 9 spinning 3D gold coins across the board for everyone to grab!',
+  },
+  {
+    id: 'starSale',
+    title: 'Star Sale!',
+    badge: '15 Coins',
+    description: `Drops the Star Pedestal cost from ${STAR_COST} to ${DISCOUNTED_STAR_COST} coins for 1 full round!`,
+  },
+]
+
+const BOARD_GUIDE_SLIDES = {
+  skylineSpire: [
+    {
+      badge: 'Goal',
+      title: `Hunt the Golden Star (${STAR_COST} Coins)`,
+      body: 'Race across the Lower Plaza and Upper Rooftop to reach the Star Pedestal. Trade 20 coins for a Golden Star — most Stars wins!',
+    },
+    {
+      badge: 'Board Gimmick',
+      title: `Express Lift (${EXPRESS_LIFT_COST} Coins)`,
+      body: 'At Tile 3 on the Lower Plaza, pay 5 coins to ride the Express Lift straight up to the Upper Rooftop deck and cut your trip in half!',
+    },
+    {
+      badge: 'Event Spaces',
+      title: 'Power Surge Bridge & Coin Shower',
+      body: 'Land on Event Spaces to open the Golden Skybridge shortcut (Plaza 16 → Rooftop 25) for 1 round or drop 9 bonus coins across the board!',
+    },
+  ],
+  tidepoolAtoll: [
+    {
+      badge: 'Goal',
+      title: `Hunt the Golden Star (${STAR_COST} Coins)`,
+      body: 'Loop the sunny boardwalk and coral shoals, collect coins, and buy Golden Stars at the Star Pedestal to take the crown!',
+    },
+    {
+      badge: 'Board Gimmick',
+      title: 'High & Low Tide Shortcuts',
+      body: 'The tide flips every 2 turns! At Low Tide, central Lagoon Shoal shortcuts open up — at High Tide, the shoals flood and only the outer boardwalk stays open.',
+    },
+    {
+      badge: 'Event Spaces',
+      title: `Wave Wash & ${DISCOUNTED_STAR_COST}-Coin Stars`,
+      body: 'Event Spaces trigger a Wave Wash that flips the tide immediately AND discounts the Star Pedestal to 15 coins for 1 round!',
+    },
+  ],
+  gildedExpress: [
+    {
+      badge: 'Goal',
+      title: `Hunt the Golden Star (${STAR_COST} Coins)`,
+      body: 'Sprint from the Caboose through the Lounge to the Locomotive Nose to claim Golden Stars before the final turn!',
+    },
+    {
+      badge: 'Board Gimmick',
+      title: 'Ticket Check Bonus & Bump',
+      body: 'Event Spaces can trigger a Ticket Check: Engine Car passengers earn +8 coins, while Caboose stowaways get bumped back 2 tiles!',
+    },
+    {
+      badge: 'Event Spaces',
+      title: 'Car Shift Express',
+      body: 'Watch out for Car Shift! The conductor uncouples the train and shifts every passenger forward or backward a whole car!',
+    },
+  ],
+}
 
 const BOARD_EVENT_OUTCOMES = {
   skylineSpire: [
@@ -162,6 +238,12 @@ function choosePartyCpuItem(player, allPlayers, board, starNodeId, gimmick) {
 
   const distToStar = board.shortestDistance(player.nodeId, starNodeId, gimmick)
 
+  if (player.items.includes('goldenPipe') && distToStar > 3) {
+    return { itemId: 'goldenPipe' }
+  }
+  if (player.items.includes('warpBox') && distToStar >= 10) {
+    return { itemId: 'warpBox' }
+  }
   if (player.items.includes('customDice') && distToStar >= 1 && distToStar <= 6) {
     return { itemId: 'customDice', exactRoll: distToStar }
   }
@@ -267,7 +349,19 @@ export default function PartyGame({
   )
   const [currentPlayerIdx, setCurrentPlayerIdx] = useState(0)
   const [round, setRound] = useState(1)
-  const [phase, setPhase] = useState('ready')
+  const [phase, setPhase] = useState('intro')
+  const [introStep, setIntroStep] = useState('welcome') // 'welcome' | 'guide'
+  const [guideSlideIdx, setGuideSlideIdx] = useState(0)
+  const [turnOrder, setTurnOrder] = useState(null)
+  const [centerBanner, setCenterBanner] = useState(null)
+  const [showItemBag, setShowItemBag] = useState(false)
+  const [isViewingMap, setIsViewingMap] = useState(false)
+  const [starDropTrigger, setStarDropTrigger] = useState(0)
+  const [starReveal, setStarReveal] = useState(null)
+  const [standingsFlash, setStandingsFlash] = useState(null)
+  const [doubleSpacesActive, setDoubleSpacesActive] = useState(false)
+  const [homestretchModal, setHomestretchModal] = useState(null)
+  const [pendingDuel, setPendingDuel] = useState(null)
 
   const [starNodeId, setStarNodeId] = useState(() => board.pickNextStarNode(null))
   const [gimmickState, setGimmickState] = useState(() =>
@@ -289,7 +383,7 @@ export default function PartyGame({
   const [bonusAwards, setBonusAwards] = useState([])
 
   const [statusMessage, setStatusMessage] = useState(
-    `${playerConfigs[0]?.name || 'Player 1'}'s turn — hunt the Star on ${board.name}!`,
+    `Welcome to ${board.name}!`,
   )
   const [activityLog, setActivityLog] = useState([
     `${board.name} (${maxTurns} Turns) — reach the Golden Star with ${STAR_COST} coins!`,
@@ -307,14 +401,26 @@ export default function PartyGame({
   const roundRef = useRef(round)
   const currentPlayerIdxRef = useRef(currentPlayerIdx)
   const moveCtxRef = useRef(null)
+  const diceSessionRef = useRef(null)
+  const bannerTimersRef = useRef([])
+  const starRevealDoneRef = useRef(null)
+  const homestretchTriggeredRef = useRef(false)
+  const doubleSpacesRef = useRef(false)
+  const duelCheckedTurnRef = useRef(false)
   const mountedRef = useRef(true)
+
+  const clearBannerTimers = useCallback(() => {
+    for (const id of bannerTimersRef.current) clearTimeout(id)
+    bannerTimersRef.current = []
+  }, [])
 
   useEffect(() => {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
+      clearBannerTimers()
     }
-  }, [])
+  }, [clearBannerTimers])
 
   useEffect(() => {
     playersRef.current = players
@@ -341,10 +447,14 @@ export default function PartyGame({
   }, [currentPlayerIdx])
 
   const activePlayer = players[currentPlayerIdx] || players[0]
+  const turnsRemaining = Math.max(1, maxTurns - round + 1)
+  const isHomestretch = turnsRemaining <= 5
   const activeStarCost =
-    boardId === 'tidepoolAtoll' && gimmickState.starDiscountRounds > 0
-      ? DISCOUNTED_STAR_COST
-      : STAR_COST
+    gimmickState.starDiscountRounds > 0 ? DISCOUNTED_STAR_COST : STAR_COST
+  const partyShopItems = useMemo(
+    () => getShopItemsForMode('party', { isHomestretch }),
+    [isHomestretch],
+  )
 
   const addLog = useCallback((msg) => {
     setActivityLog((prev) => [msg, ...prev].slice(0, 7))
@@ -471,9 +581,190 @@ export default function PartyGame({
     [addLog, adjustCoins, showBanner, updatePlayerById],
   )
 
+  const getNodeBeforeStar = useCallback(
+    (targetStarId) => {
+      const prevNode = board.nodes.find(
+        (n) =>
+          (Array.isArray(n.next) && n.next.includes(targetStarId)) ||
+          n.surgeShortcutTo === targetStarId ||
+          n.lowTideShortcutTo === targetStarId,
+      )
+      return prevNode ? prevNode.id : targetStarId
+    },
+    [board.nodes],
+  )
+
+  const dismissStarReveal = useCallback(() => {
+    clearBannerTimers()
+    setStarReveal(null)
+    const cb = starRevealDoneRef.current
+    starRevealDoneRef.current = null
+    if (cb) cb()
+  }, [clearBannerTimers])
+
+  const triggerStarReveal = useCallback(
+    ({ nodeId, isFirst = false, onDone }) => {
+      clearBannerTimers()
+      setStarNodeId(nodeId)
+      starNodeIdRef.current = nodeId
+      setStarDropTrigger((n) => n + 1)
+      setPhase('starReveal')
+      specialSpace()
+
+      const zoneName = board.getZoneLabel(nodeId)
+      const headline = isFirst
+        ? `The first Star is on the ${zoneName}!`
+        : `The next Star moved to the ${zoneName}!`
+
+      setStarReveal({ headline, zoneName, isFirst })
+      setStatusMessage(headline)
+      starRevealDoneRef.current = onDone
+
+      const t = setTimeout(() => {
+        if (!mountedRef.current) return
+        setStarReveal(null)
+        const cb = starRevealDoneRef.current
+        starRevealDoneRef.current = null
+        if (cb) cb()
+      }, 2200)
+      bannerTimersRef.current.push(t)
+    },
+    [board, clearBannerTimers],
+  )
+
+  const triggerStandingsFlash = useCallback(
+    (title, onDone) => {
+      clearBannerTimers()
+      const ranked = rankPartyPlayers(playersRef.current)
+      setStandingsFlash({ title, ranked })
+      const t = setTimeout(() => {
+        if (!mountedRef.current) return
+        setStandingsFlash(null)
+        if (onDone) onDone()
+      }, 1700)
+      bannerTimersRef.current.push(t)
+    },
+    [clearBannerTimers],
+  )
+
+  const beginPlayerTurnWithBanner = useCallback(
+    (playerIdx, playerOverride = null) => {
+      clearBannerTimers()
+      duelCheckedTurnRef.current = false
+      const targetPlayer = playerOverride || playersRef.current[playerIdx]
+      if (!targetPlayer) return
+
+      setCurrentPlayerIdx(playerIdx)
+      currentPlayerIdxRef.current = playerIdx
+      setShowItemBag(false)
+      setIsViewingMap(false)
+      setPhase('playerBanner')
+      setStatusMessage(`${targetPlayer.name}'s turn on ${board.name}!`)
+      setCenterBanner({
+        id: `${Date.now()}_${Math.random()}`,
+        kind: 'player',
+        title: `${targetPlayer.name.toUpperCase()}'S TURN!`,
+        subtitle:
+          targetPlayer.type === 'cpu'
+            ? 'CPU is stepping up to the dice…'
+            : 'Use an item or roll the dice!',
+        color: targetPlayer.color,
+        isFinal: false,
+      })
+
+      const t = setTimeout(() => {
+        if (!mountedRef.current) return
+        setCenterBanner(null)
+        setPhase('ready')
+      }, 950)
+      bannerTimersRef.current.push(t)
+    },
+    [board.name, clearBannerTimers],
+  )
+
+  const beginRoundWithBanners = useCallback(
+    (roundNum, firstPlayerOverride = null) => {
+      clearBannerTimers()
+      const isFinal = roundNum === maxTurns
+      setRound(roundNum)
+      roundRef.current = roundNum
+      setCurrentPlayerIdx(0)
+      currentPlayerIdxRef.current = 0
+      setPhase('turnBanner')
+      specialSpace()
+
+      const turnsLeft = Math.max(1, maxTurns - roundNum + 1)
+      setCenterBanner({
+        id: `${Date.now()}_${Math.random()}`,
+        kind: 'round',
+        title: isFinal ? 'FINAL TURN!' : `TURN ${roundNum}`,
+        subtitle: isFinal
+          ? `Last chance for Stars on ${board.name}!`
+          : `${turnsLeft} turn${turnsLeft === 1 ? '' : 's'} remaining · ${board.name}`,
+        color: isFinal ? '#FF4D6D' : '#FACC15',
+        isFinal,
+      })
+      setStatusMessage(
+        isFinal ? `FINAL TURN on ${board.name}!` : `Turn ${roundNum} of ${maxTurns}`,
+      )
+
+      const t = setTimeout(() => {
+        if (!mountedRef.current) return
+        beginPlayerTurnWithBanner(0, firstPlayerOverride)
+      }, 1150)
+      bannerTimersRef.current.push(t)
+    },
+    [beginPlayerTurnWithBanner, board.name, clearBannerTimers, maxTurns],
+  )
+
+  const startTurnOrderCeremony = useCallback(() => {
+    const initialList = [...playersRef.current]
+    setIntroStep('welcome')
+    setGuideSlideIdx(0)
+    setTurnOrder({
+      stage: 'rolling',
+      buckets: [initialList],
+      activeBucketIdx: 0,
+      queue: initialList,
+      rolls: {},
+      allRolls: {},
+      isTieBreak: false,
+      orderedPlayers: null,
+    })
+    setPhase('turnOrder')
+    setStatusMessage('Roll the dice to decide Turn Order — highest roll goes first!')
+  }, [])
+
   const advanceTurn = useCallback(() => {
     const idx = currentPlayerIdxRef.current
     const list = playersRef.current
+    const actor = list[idx]
+
+    // Homestretch same-space Coin Duel check (turnsRemaining <= 5)
+    const remainingTurns = maxTurns - roundRef.current + 1
+    if (
+      !duelCheckedTurnRef.current &&
+      remainingTurns <= 5 &&
+      actor &&
+      actor.nodeId !== 0 &&
+      actor.coins >= 1
+    ) {
+      const rival = list.find(
+        (p) => p.id !== actor.id && p.nodeId === actor.nodeId && p.coins >= 1,
+      )
+      if (rival) {
+        duelCheckedTurnRef.current = true
+        setPendingDuel({
+          attackerId: actor.id,
+          defenderId: rival.id,
+          nodeId: actor.nodeId,
+        })
+        setPhase('duel')
+        setStatusMessage(`DUEL! ${actor.name} vs ${rival.name}!`)
+        return
+      }
+    }
+
     const nextIdx = idx + 1
 
     if (nextIdx >= list.length) {
@@ -484,10 +775,33 @@ export default function PartyGame({
       return
     }
 
-    setCurrentPlayerIdx(nextIdx)
-    setPhase('ready')
-    setStatusMessage(`${list[nextIdx].name}'s turn on ${board.name}.`)
-  }, [board.name])
+    beginPlayerTurnWithBanner(nextIdx, list[nextIdx])
+  }, [beginPlayerTurnWithBanner, maxTurns])
+
+  const handleDuelComplete = useCallback(
+    ({ winner, loser, wager }) => {
+      const duel = pendingDuel
+      setPendingDuel(null)
+      if (winner && loser && wager > 0) {
+        adjustCoins(loser.id, -wager)
+        adjustCoins(winner.id, wager)
+        if (duel?.nodeId !== undefined) {
+          triggerFx(duel.nodeId, '#facc15', 26, 0.28)
+        }
+        showBanner(
+          `Duel! ${winner.name} won ${wager} coins from ${loser.name}!`,
+          null,
+          '#facc15',
+          1550,
+        )
+        addLog(`Duel: ${winner.name} defeated ${loser.name} and claimed ${wager} coins!`)
+      }
+      setTimeout(() => {
+        if (mountedRef.current) advanceTurn()
+      }, 360)
+    },
+    [addLog, adjustCoins, advanceTurn, pendingDuel, showBanner, triggerFx],
+  )
 
   const continueMovementRef = useRef(null)
 
@@ -512,8 +826,11 @@ export default function PartyGame({
       }
 
       if (node.type === 'blue') {
-        const gained = adjustCoins(playerId, SPACE_COINS.blue, { allowBoot: true })
-        addLog(`${player.name} landed on Blue Space (+${gained} coins).`)
+        const blueAmount = doubleSpacesRef.current ? 6 : SPACE_COINS.blue
+        const gained = adjustCoins(playerId, blueAmount, { allowBoot: true })
+        addLog(
+          `${player.name} landed on Blue Space (+${gained} coins${doubleSpacesRef.current ? ' · 2×!' : ''}).`,
+        )
         setStatusMessage(`${player.name} gained +${gained} coins!`)
         setTimeout(() => {
           if (mountedRef.current) advanceTurn()
@@ -522,8 +839,11 @@ export default function PartyGame({
       }
 
       if (node.type === 'red') {
-        const lost = adjustCoins(playerId, SPACE_COINS.red)
-        addLog(`${player.name} landed on Red Space (${lost} coins).`)
+        const redAmount = doubleSpacesRef.current ? -6 : SPACE_COINS.red
+        const lost = adjustCoins(playerId, redAmount)
+        addLog(
+          `${player.name} landed on Red Space (${lost} coins${doubleSpacesRef.current ? ' · 2×!' : ''}).`,
+        )
         setStatusMessage(`${player.name} lost ${Math.abs(lost)} coins.`)
         setTimeout(() => {
           if (mountedRef.current) advanceTurn()
@@ -632,7 +952,7 @@ export default function PartyGame({
 
         const latestPlayer = playersRef.current.find((p) => p.id === playerId)
         const starPrice =
-          boardId === 'tidepoolAtoll' && gimmickRef.current.starDiscountRounds > 0
+          gimmickRef.current.starDiscountRounds > 0
             ? DISCOUNTED_STAR_COST
             : STAR_COST
 
@@ -659,7 +979,7 @@ export default function PartyGame({
         continueMovementRef.current?.()
       }, 360)
     },
-    [addLog, adjustCoins, board.nodeMap, boardId, showBanner, triggerFx, updatePlayerById],
+    [addLog, adjustCoins, board.nodeMap, showBanner, triggerFx, updatePlayerById],
   )
 
   const continueMovement = useCallback(() => {
@@ -734,49 +1054,188 @@ export default function PartyGame({
   }, [continueMovement])
 
   const startRoll = useCallback(
-    (player, { diceCount = 1, exactRoll = null } = {}) => {
-      const isCursed = player.cursed && !exactRoll
-      setDiceSession({
+    (player, { diceCount = 1, exactRoll = null, purpose = 'move' } = {}) => {
+      setShowItemBag(false)
+      setIsViewingMap(false)
+      const isCursed = purpose === 'move' && player.cursed && !exactRoll
+      const session = {
         id: `${Date.now()}_${Math.random()}`,
         player,
         diceCount,
         maxDie: isCursed ? 3 : 6,
         cursed: isCursed,
         exactRoll,
-      })
-      setPhase('rolling')
+        purpose,
+      }
+      diceSessionRef.current = session
+      setDiceSession(session)
+      if (purpose === 'move') {
+        setPhase('rolling')
+      }
     },
     [],
   )
 
+  const handleTurnOrderRollComplete = useCallback(
+    (rolledPlayer, val) => {
+      setTurnOrder((prev) => {
+        if (!prev || prev.stage !== 'rolling') return prev
+        const nextRolls = { ...prev.rolls, [rolledPlayer.id]: val }
+        const nextAllRolls = { ...prev.allRolls, [rolledPlayer.id]: val }
+        const nextQueue = prev.queue.slice(1)
+
+        if (nextQueue.length > 0) {
+          return {
+            ...prev,
+            rolls: nextRolls,
+            allRolls: nextAllRolls,
+            queue: nextQueue,
+          }
+        }
+
+        // Current bucket finished rolling — split by descending roll
+        const activeBucket = prev.buckets[prev.activeBucketIdx] || []
+        const byRoll = new Map()
+        for (const p of activeBucket) {
+          const r = nextRolls[p.id] ?? 1
+          if (!byRoll.has(r)) byRoll.set(r, [])
+          byRoll.get(r).push(p)
+        }
+        const sortedRollKeys = Array.from(byRoll.keys()).sort((a, b) => b - a)
+        const splitBuckets = sortedRollKeys.map((k) => byRoll.get(k))
+
+        const nextBuckets = [
+          ...prev.buckets.slice(0, prev.activeBucketIdx),
+          ...splitBuckets,
+          ...prev.buckets.slice(prev.activeBucketIdx + 1),
+        ]
+
+        const nextTieIdx = nextBuckets.findIndex((b) => b.length > 1)
+        if (nextTieIdx !== -1) {
+          const tiedPlayers = nextBuckets[nextTieIdx]
+          const tiedNames = tiedPlayers.map((p) => p.name).join(' & ')
+          setStatusMessage(`Tie-breaker roll for ${tiedNames}!`)
+          return {
+            ...prev,
+            buckets: nextBuckets,
+            activeBucketIdx: nextTieIdx,
+            queue: [...tiedPlayers],
+            rolls: {},
+            allRolls: nextAllRolls,
+            isTieBreak: true,
+          }
+        }
+
+        // All buckets resolved! Finalize order highest -> lowest
+        const ordered = nextBuckets.flat()
+        playersRef.current = ordered
+        setPlayers(ordered)
+        specialSpace()
+
+        const orderSummary = ordered
+          .map((p, idx) => `${idx + 1}. ${p.name} (${nextAllRolls[p.id] ?? '-'})`)
+          .join(' → ')
+        addLog(`Turn Order set: ${orderSummary}`)
+        setStatusMessage(`Turn Order locked! ${ordered[0]?.name} goes first!`)
+
+        const revealTimer = setTimeout(() => {
+          if (!mountedRef.current) return
+          setTurnOrder(null)
+          triggerStarReveal({
+            nodeId: starNodeIdRef.current,
+            isFirst: true,
+            onDone: () => beginRoundWithBanners(1, ordered[0]),
+          })
+        }, 1750)
+        bannerTimersRef.current.push(revealTimer)
+
+        return {
+          ...prev,
+          stage: 'revealed',
+          buckets: nextBuckets,
+          queue: [],
+          rolls: nextRolls,
+          allRolls: nextAllRolls,
+          isTieBreak: false,
+          orderedPlayers: ordered,
+        }
+      })
+    },
+    [addLog, beginRoundWithBanners, triggerStarReveal],
+  )
+
+  // Kick off each sequential Turn Order die roll cleanly
+  useEffect(() => {
+    if (
+      phase !== 'turnOrder' ||
+      !turnOrder ||
+      turnOrder.stage !== 'rolling' ||
+      turnOrder.queue.length === 0 ||
+      diceSession
+    ) {
+      return undefined
+    }
+    const nextRoller = turnOrder.queue[0]
+    const delay = turnOrder.isTieBreak ? 560 : 340
+    const t = setTimeout(() => {
+      if (!mountedRef.current) return
+      startRoll(nextRoller, { diceCount: 1, purpose: 'turnOrder' })
+    }, delay)
+    return () => clearTimeout(t)
+  }, [phase, turnOrder, diceSession, startRoll])
+
   const handleDiceComplete = useCallback(
     (result) => {
-      const session = diceSession
+      const session = diceSessionRef.current || diceSession
+      diceSessionRef.current = null
       setDiceSession(null)
       if (!session?.player) return
 
+      const rolls = Array.isArray(result)
+        ? result.map((n) => Math.max(1, Number(n) || 1))
+        : Array.isArray(result?.rolls)
+          ? result.rolls.map((n) => Math.max(1, Number(n) || 1))
+          : [Math.max(1, Number(result?.total ?? result) || 1)]
+      const total = rolls.reduce((sum, n) => sum + n, 0)
+
+      if (session.purpose === 'turnOrder') {
+        handleTurnOrderRollComplete(session.player, rolls[0] || 1)
+        return
+      }
+
       const player = playersRef.current.find((p) => p.id === session.player.id)
-      if (!player) return
-
-      if (player.cursed && !session.exactRoll) {
-        updatePlayerById(player.id, { cursed: false })
+      if (!player) {
+        advanceTurn()
+        return
       }
 
-      const total = result.total
-      addLog(
-        `${player.name} rolled ${result.rolls.length > 1 ? `${result.rolls.join(' + ')} = ${total}` : total}.`,
-      )
+      try {
+        if (player.cursed && !session.exactRoll) {
+          updatePlayerById(player.id, { cursed: false })
+        }
 
-      moveCtxRef.current = {
-        playerId: player.id,
-        stepsLeft: total,
-        currentNodeId: player.nodeId,
-        stepIndex: 0,
+        addLog(
+          `${player.name} rolled ${rolls.length > 1 ? `${rolls.join(' + ')} = ${total}` : total}.`,
+        )
+
+        moveCtxRef.current = {
+          playerId: player.id,
+          stepsLeft: Math.max(1, total),
+          currentNodeId: player.nodeId,
+          stepIndex: 0,
+        }
+        setPhase('moving')
+        if (continueMovementRef.current) {
+          continueMovementRef.current()
+        } else {
+          advanceTurn()
+        }
+      } catch {
+        moveCtxRef.current = null
+        advanceTurn()
       }
-      setPhase('moving')
-      continueMovementRef.current?.()
     },
-    [addLog, diceSession, updatePlayerById],
+    [addLog, advanceTurn, diceSession, handleTurnOrderRollComplete, updatePlayerById],
   )
 
   const handleUseItem = useCallback(
@@ -815,9 +1274,51 @@ export default function PartyGame({
         itemUse()
         showBanner(`${activePlayer.name} equipped Golden Boot (2× next coins)!`, itemId, '#f5b82e', 1350)
         addLog(`${activePlayer.name} activated Golden Boot.`)
+        return
+      }
+      if (itemId === 'warpBox') {
+        const candidates = board.nodes.filter(
+          (n) => n.id !== activePlayer.nodeId && n.id !== starNodeIdRef.current,
+        )
+        const dest =
+          candidates[Math.floor(Math.random() * candidates.length)] || board.nodes[0]
+        removeOneItem(activePlayer.id, itemId)
+        itemUse()
+        triggerFx(activePlayer.nodeId, '#38bdf8', 22, 0.16)
+        updatePlayerById(activePlayer.id, { nodeId: dest.id })
+        setTimeout(() => {
+          if (mountedRef.current) triggerFx(dest.id, '#a855f7', 26, 0.2)
+        }, 180)
+        const zone = board.getZoneLabel(dest.id)
+        showBanner(`${activePlayer.name} warped to ${zone}!`, itemId, '#a855f7', 1450)
+        addLog(`${activePlayer.name} used Warp Box and teleported to ${zone}!`)
+        return
+      }
+      if (itemId === 'goldenPipe') {
+        const destId = getNodeBeforeStar(starNodeIdRef.current)
+        removeOneItem(activePlayer.id, itemId)
+        ladderClimb()
+        triggerFx(activePlayer.nodeId, '#facc15', 22, 0.16)
+        updatePlayerById(activePlayer.id, { nodeId: destId })
+        setTimeout(() => {
+          if (mountedRef.current) triggerFx(destId, '#facc15', 30, 0.24)
+        }, 180)
+        showBanner(`${activePlayer.name} used Golden Pipe — right by the Star!`, itemId, '#facc15', 1550)
+        addLog(`${activePlayer.name} used Golden Pipe and warped right next to the Star!`)
       }
     },
-    [activePlayer, addLog, phase, removeOneItem, showBanner, startRoll, updatePlayerById],
+    [
+      activePlayer,
+      addLog,
+      board,
+      getNodeBeforeStar,
+      phase,
+      removeOneItem,
+      showBanner,
+      startRoll,
+      triggerFx,
+      updatePlayerById,
+    ],
   )
 
   const handleCustomPick = useCallback(
@@ -874,12 +1375,23 @@ export default function PartyGame({
         ladderClimb()
         triggerFx(prompt.nodeId, '#f5b82e', 30, 0.25)
         const nextStar = board.pickNextStarNode(prompt.nodeId)
-        setStarNodeId(nextStar)
         const nextZone = board.getZoneLabel(nextStar)
         showBanner(`★ ${player.name} got a Star!`, null, '#f5b82e', 1750)
         addLog(
           `★ ${player.name} bought a Star for ${cost} coins! New Star moved to ${nextZone}.`,
         )
+
+        triggerStarReveal({
+          nodeId: nextStar,
+          isFirst: false,
+          onDone: () => {
+            triggerStandingsFlash('Updated Standings', () => {
+              setPhase('moving')
+              continueMovementRef.current?.()
+            })
+          },
+        })
+        return
       } else {
         addLog(`${player.name} skipped the Star Pedestal.`)
       }
@@ -889,7 +1401,17 @@ export default function PartyGame({
         if (mountedRef.current) continueMovementRef.current?.()
       }, 380)
     },
-    [addLog, adjustCoins, board, pendingStarPrompt, showBanner, triggerFx, updatePlayerById],
+    [
+      addLog,
+      adjustCoins,
+      board,
+      pendingStarPrompt,
+      showBanner,
+      triggerFx,
+      triggerStandingsFlash,
+      triggerStarReveal,
+      updatePlayerById,
+    ],
   )
 
   useEffect(() => {
@@ -1317,18 +1839,110 @@ export default function PartyGame({
         addLog(`Tide Shift: Tidepool Atoll is now at ${nextTideLabel}!`)
       }
 
-      setRound(nextRound)
-      setCurrentPlayerIdx(0)
-      setPhase('ready')
       const firstP = playersRef.current[0]
-      setStatusMessage(
-        nextRound === maxTurns
-          ? `FINAL TURN! ${firstP?.name}'s turn!`
-          : `Round ${nextRound} — ${firstP?.name}'s turn!`,
-      )
+      const nextTurnsRemaining = maxTurns - nextRound + 1
+
+      triggerStandingsFlash(`Standings After Turn ${roundRef.current}`, () => {
+        if (
+          maxTurns > 5 &&
+          nextTurnsRemaining === 5 &&
+          !homestretchTriggeredRef.current
+        ) {
+          homestretchTriggeredRef.current = true
+          const ranked = rankPartyPlayers(playersRef.current)
+          // Mario Party comeback drama: pick 2nd or 3rd/trailing player
+          const pickIdx = Math.min(ranked.length - 1, Math.max(1, ranked.length - 2))
+          const predictedPlayer = ranked[pickIdx] || ranked[0]
+
+          setRound(nextRound)
+          roundRef.current = nextRound
+          setPhase('homestretch')
+          specialSpace()
+          setHomestretchModal({
+            predictedPlayer,
+            stage: 'banner',
+            nextRound,
+          })
+          setStatusMessage('HOMESTRETCH! Only 5 turns left!')
+          addLog('HOMESTRETCH! Last 5 Turns — Golden Pipe unlocked & Duels enabled!')
+
+          const t = setTimeout(() => {
+            if (!mountedRef.current) return
+            setHomestretchModal((prev) =>
+              prev ? { ...prev, stage: 'vote' } : prev,
+            )
+          }, 1450)
+          bannerTimersRef.current.push(t)
+          return
+        }
+
+        beginRoundWithBanners(nextRound, firstP)
+      })
     },
-    [addLog, boardId, bonusStarsEnabled, maxTurns, showBanner],
+    [
+      addLog,
+      beginRoundWithBanners,
+      boardId,
+      bonusStarsEnabled,
+      maxTurns,
+      showBanner,
+      triggerStandingsFlash,
+    ],
   )
+
+  const handleSelectHomestretchTwist = useCallback(
+    (twistId) => {
+      const hs = homestretchModal
+      if (!hs) return
+      setHomestretchModal(null)
+      const picker = hs.predictedPlayer
+
+      if (twistId === 'doubleSpaces') {
+        doubleSpacesRef.current = true
+        setDoubleSpacesActive(true)
+        specialSpace()
+        showBanner('2× SPACES! Blue +6 / Red -6 for the rest of the game!', null, '#facc15', 1750)
+        addLog(`${picker?.name} chose Double Spaces (Blue +6 / Red -6)!`)
+      } else if (twistId === 'coinShower') {
+        const candidates = board.nodes.filter(
+          (n) => n.id !== 0 && n.id !== starNodeIdRef.current && n.type !== 'shop',
+        )
+        const shuffled = [...candidates].sort(() => Math.random() - 0.5).slice(0, 9)
+        setBoardCoins(shuffled.map((n) => ({ tileId: n.id, value: 3 })))
+        coinGain()
+        showBanner('Homestretch Coin Shower! 9 gold coins dropped!', null, '#facc15', 1650)
+        addLog(`${picker?.name} chose Coin Shower — 9 gold coins scattered!`)
+      } else if (twistId === 'starSale') {
+        setGimmickState((prev) => ({ ...prev, starDiscountRounds: 1 }))
+        ladderClimb()
+        showBanner(`Star Sale! Stars cost ${DISCOUNTED_STAR_COST} coins this round!`, null, '#10b981', 1650)
+        addLog(`${picker?.name} chose Star Sale (${DISCOUNTED_STAR_COST} coins for 1 round)!`)
+      }
+
+      const firstP = playersRef.current[0]
+      beginRoundWithBanners(hs.nextRound, firstP)
+    },
+    [addLog, beginRoundWithBanners, board.nodes, homestretchModal, showBanner],
+  )
+
+  // Auto-pick Homestretch twist if predicted player is a CPU
+  useEffect(() => {
+    if (
+      phase !== 'homestretch' ||
+      !homestretchModal ||
+      homestretchModal.stage !== 'vote' ||
+      homestretchModal.predictedPlayer?.type !== 'cpu'
+    ) {
+      return undefined
+    }
+    const chosen =
+      HOMESTRETCH_TWISTS[Math.floor(Math.random() * HOMESTRETCH_TWISTS.length)]
+    const t = setTimeout(() => {
+      if (!mountedRef.current) return
+      handleSelectHomestretchTwist(chosen.id)
+    }, 1150)
+    return () => clearTimeout(t)
+  }, [handleSelectHomestretchTwist, homestretchModal, phase])
 
   const handleFinishBonusStars = useCallback(() => {
     setPlayers((prev) => {
@@ -1402,6 +2016,25 @@ export default function PartyGame({
         } else if (itemId === 'goldenBoot') {
           updatePlayerById(activePlayer.id, { goldenBoot: true })
           showBanner(`${activePlayer.name} equipped Golden Boot!`, itemId, '#f5b82e', 1100)
+        } else if (itemId === 'warpBox') {
+          const candidates = board.nodes.filter(
+            (n) => n.id !== activePlayer.nodeId && n.id !== starNodeIdRef.current,
+          )
+          const dest =
+            candidates[Math.floor(Math.random() * candidates.length)] || board.nodes[0]
+          triggerFx(activePlayer.nodeId, '#38bdf8', 20, 0.14)
+          updatePlayerById(activePlayer.id, { nodeId: dest.id })
+          triggerFx(dest.id, '#a855f7', 22, 0.18)
+          showBanner(`${activePlayer.name} used Warp Box!`, itemId, '#a855f7', 1150)
+          addLog(`${activePlayer.name} used Warp Box!`)
+        } else if (itemId === 'goldenPipe') {
+          const destId = getNodeBeforeStar(starNodeIdRef.current)
+          ladderClimb()
+          triggerFx(activePlayer.nodeId, '#facc15', 20, 0.14)
+          updatePlayerById(activePlayer.id, { nodeId: destId })
+          triggerFx(destId, '#facc15', 26, 0.2)
+          showBanner(`${activePlayer.name} used Golden Pipe!`, itemId, '#facc15', 1200)
+          addLog(`${activePlayer.name} used Golden Pipe to warp right next to the Star!`)
         }
       }
       startRoll(activePlayer, { diceCount: 1 })
@@ -1412,17 +2045,24 @@ export default function PartyGame({
     addLog,
     adjustCoins,
     board,
+    getNodeBeforeStar,
     phase,
     removeOneItem,
     showBanner,
     startRoll,
+    triggerFx,
     updatePlayerById,
   ])
 
-  // Keyboard shortcuts: Space to Roll, C to toggle Camera
+  // Keyboard shortcuts: Space to Roll, C to toggle Camera, Escape to close Item Bag / Map View
   useEffect(() => {
     function onKeyDown(e) {
       if (e.repeat) return
+      if (e.code === 'Escape') {
+        if (showItemBag) setShowItemBag(false)
+        if (isViewingMap) setIsViewingMap(false)
+        return
+      }
       if (e.code === 'KeyC' && phase !== 'minigame') {
         setCameraMode((prev) => {
           const next = prev === 'follow' ? 'overview' : 'follow'
@@ -1436,7 +2076,9 @@ export default function PartyGame({
       } else if (
         e.code === 'Space' &&
         phase === 'ready' &&
-        activePlayer?.type === 'human'
+        activePlayer?.type === 'human' &&
+        !showItemBag &&
+        !isViewingMap
       ) {
         e.preventDefault()
         startRoll(activePlayer, { diceCount: 1 })
@@ -1444,7 +2086,7 @@ export default function PartyGame({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activePlayer, phase, startRoll])
+  }, [activePlayer, isViewingMap, phase, showItemBag, startRoll])
 
   function handleToggleCamera() {
     setCameraMode((prev) => {
@@ -1463,17 +2105,38 @@ export default function PartyGame({
   }
 
   function handlePlayAgain() {
+    clearBannerTimers()
+    diceSessionRef.current = null
+    moveCtxRef.current = null
+    starRevealDoneRef.current = null
+    homestretchTriggeredRef.current = false
+    doubleSpacesRef.current = false
+    duelCheckedTurnRef.current = false
+    setDiceSession(null)
+    setCenterBanner(null)
+    setTurnOrder(null)
+    setShowItemBag(false)
+    setIsViewingMap(false)
+    setStarReveal(null)
+    setStandingsFlash(null)
+    setDoubleSpacesActive(false)
+    setHomestretchModal(null)
+    setPendingDuel(null)
     const fresh = createInitialPlayers(playerConfigs)
     setPlayers(fresh)
     playersRef.current = fresh
     setCurrentPlayerIdx(0)
+    currentPlayerIdxRef.current = 0
     setRound(1)
+    roundRef.current = 1
     setStarNodeId(board.pickNextStarNode(null))
     setGimmickState(createInitialGimmickState())
     setBoardCoins([])
     setBonusAwards([])
-    setPhase('ready')
-    setStatusMessage(`${fresh[0].name}'s turn — hunt the Star on ${board.name}!`)
+    setIntroStep('welcome')
+    setGuideSlideIdx(0)
+    setPhase('intro')
+    setStatusMessage(`Welcome back to ${board.name}!`)
     setActivityLog([`New ${board.name} match (${maxTurns} Turns) started!`])
   }
 
@@ -1483,6 +2146,16 @@ export default function PartyGame({
     ? board.shortestDistance(activePlayer.nodeId, starNodeId, gimmickState)
     : 0
   const activeOwnedGroups = groupOwnedItems(activePlayer?.items)
+  const activeItemCount = activePlayer?.items?.length || 0
+  const guideSlides = BOARD_GUIDE_SLIDES[boardId] || BOARD_GUIDE_SLIDES.skylineSpire
+  const activeCameraMode =
+    phase === 'starReveal'
+      ? 'starFocus'
+      : phase === 'intro' || phase === 'turnOrder'
+        ? 'panorama'
+        : isViewingMap
+          ? 'overview'
+          : cameraMode
 
   return (
     <div className="game-screen">
@@ -1513,6 +2186,22 @@ export default function PartyGame({
             </span>
           </span>
 
+          {doubleSpacesActive && (
+            <span className="status-badge status-badge--double">
+              2× SPACES (+6/-6)
+            </span>
+          )}
+          {isHomestretch && (
+            <span className="status-badge status-badge--homestretch">
+              <DuelIcon size={12} />
+              <span>HOMESTRETCH</span>
+            </span>
+          )}
+          {gimmickState.starDiscountRounds > 0 && (
+            <span className="status-badge status-badge--surge">
+              ★ {DISCOUNTED_STAR_COST} Coins
+            </span>
+          )}
           {boardId === 'skylineSpire' && gimmickState.powerSurgeRounds > 0 && (
             <span className="status-badge status-badge--surge">
               ⚡ Surge Bridge
@@ -1523,11 +2212,6 @@ export default function PartyGame({
               className={`status-badge ${gimmickState.tide === 'low' ? 'status-badge--low-tide' : 'status-badge--high-tide'}`}
             >
               {gimmickState.tide === 'low' ? 'LOW TIDE' : 'HIGH TIDE'}
-            </span>
-          )}
-          {boardId === 'tidepoolAtoll' && gimmickState.starDiscountRounds > 0 && (
-            <span className="status-badge status-badge--surge">
-              ★ 15 Coins
             </span>
           )}
           {boardId === 'gildedExpress' && (
@@ -1560,22 +2244,262 @@ export default function PartyGame({
 
       <div className="game-layout">
         <div className="board-stage">
-          <PartyBoard3D
-            boardId={boardId}
-            players={players}
-            activePlayerId={activePlayer?.id}
-            starNodeId={starNodeId}
-            gimmickState={gimmickState}
-            cameraMode={cameraMode}
-            theme={theme}
-            boardCoins={boardCoins}
-            fxEvent={fxEvent}
-          />
+          <div className="board-3d-frame">
+            <PartyBoard3D
+              boardId={boardId}
+              players={players}
+              activePlayerId={activePlayer?.id}
+              starNodeId={starNodeId}
+              starDropTrigger={starDropTrigger}
+              gimmickState={gimmickState}
+              cameraMode={activeCameraMode}
+              theme={theme}
+              boardCoins={boardCoins}
+              fxEvent={fxEvent}
+            />
+          </div>
 
           {itemBanner && (
             <div className="item-banner" style={{ borderColor: itemBanner.color }}>
               {itemBanner.iconKey && <ItemIcon itemId={itemBanner.iconKey} size={18} />}
               <span>{itemBanner.text}</span>
+            </div>
+          )}
+
+          {/* Panoramic Intro & First-Time Board Gimmick Guide */}
+          {phase === 'intro' && (
+            <div className="jamboree-host-card" role="dialog" aria-label={`${board.name} Welcome`}>
+              <div className="jamboree-host-badge">
+                <StarIcon size={14} />
+                <span>Party Host · {board.name}</span>
+              </div>
+
+              {introStep === 'welcome' ? (
+                <>
+                  <h2 className="jamboree-host-title">
+                    Welcome to {board.name}!
+                  </h2>
+                  <p className="jamboree-host-body">
+                    Is this your first time playing here? I can give you a quick tour of this board&apos;s special gimmicks!
+                  </p>
+                  <div className="jamboree-host-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => {
+                        setIntroStep('guide')
+                        setGuideSlideIdx(0)
+                      }}
+                    >
+                      Yes — Show Me!
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={startTurnOrderCeremony}
+                    >
+                      No, Let&apos;s Go!
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="jamboree-guide-meta">
+                    <span className="jamboree-guide-pill">
+                      {guideSlides[guideSlideIdx]?.badge}
+                    </span>
+                    <span className="jamboree-guide-step tabular">
+                      {guideSlideIdx + 1} / {guideSlides.length}
+                    </span>
+                  </div>
+                  <h2 className="jamboree-host-title">
+                    {guideSlides[guideSlideIdx]?.title}
+                  </h2>
+                  <p className="jamboree-host-body">
+                    {guideSlides[guideSlideIdx]?.body}
+                  </p>
+                  <div className="jamboree-host-actions">
+                    {guideSlideIdx + 1 < guideSlides.length ? (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => setGuideSlideIdx((i) => i + 1)}
+                      >
+                        Next Tip →
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={startTurnOrderCeremony}
+                      >
+                        Roll for Turn Order!
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={startTurnOrderCeremony}
+                    >
+                      Skip
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Roll-for-Turn-Order Ceremony Strip */}
+          {phase === 'turnOrder' && turnOrder && (
+            <div className="jamboree-order-card" role="status" aria-live="polite">
+              <div className="jamboree-host-badge">
+                <DiceIcon size={14} />
+                <span>
+                  {turnOrder.stage === 'revealed'
+                    ? 'Turn Order Decided!'
+                    : turnOrder.isTieBreak
+                      ? 'Tie-Breaker Roll!'
+                      : 'Roll for Turn Order'}
+                </span>
+              </div>
+
+              {turnOrder.stage === 'revealed' && turnOrder.orderedPlayers ? (
+                <div className="turn-order-strip">
+                  {turnOrder.orderedPlayers.map((p, idx) => (
+                    <div key={p.id} className="turn-order-chip">
+                      <span className="turn-order-rank tabular">
+                        {idx === 0 ? '1st' : idx === 1 ? '2nd' : idx === 2 ? '3rd' : '4th'}
+                      </span>
+                      <span
+                        className="player-dot"
+                        style={{ backgroundColor: p.color }}
+                      />
+                      <span className="turn-order-name">{p.name}</span>
+                      <span className="turn-order-roll tabular">
+                        {turnOrder.allRolls[p.id]}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="turn-order-strip">
+                  {players.map((p) => {
+                    const val = turnOrder.allRolls[p.id]
+                    const isRollingNow = turnOrder.queue[0]?.id === p.id
+                    return (
+                      <div
+                        key={p.id}
+                        className={`turn-order-chip ${isRollingNow ? 'is-rolling-now' : ''}`}
+                      >
+                        <span
+                          className="player-dot"
+                          style={{ backgroundColor: p.color }}
+                        />
+                        <span className="turn-order-name">{p.name}</span>
+                        <span className="turn-order-roll tabular">
+                          {val ?? '…'}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Star Drop-In Reveal Host Banner */}
+          {starReveal && (
+            <div className="jamboree-host-card jamboree-star-reveal" role="status" aria-live="polite">
+              <div className="jamboree-host-badge">
+                <StarIcon size={14} />
+                <span>{starReveal.isFirst ? 'First Star Spotted!' : 'New Star Location!'}</span>
+              </div>
+              <h2 className="jamboree-host-title">{starReveal.headline}</h2>
+              <p className="jamboree-host-body">
+                Head to <strong>{starReveal.zoneName}</strong> with{' '}
+                <strong>{activeStarCost} coins</strong> to claim the Golden Star!
+              </p>
+              <div className="jamboree-host-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={dismissStarReveal}
+                >
+                  Got It!
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Post-Star & Post-Minigame Standings Flash */}
+          {standingsFlash && (
+            <div className="jamboree-order-card jamboree-standings-flash" role="status" aria-live="polite">
+              <div className="jamboree-host-badge">
+                <TrophyIcon size={14} />
+                <span>{standingsFlash.title}</span>
+              </div>
+              <div className="turn-order-strip">
+                {standingsFlash.ranked.map((p, idx) => (
+                  <div key={p.id} className="turn-order-chip">
+                    <span className="turn-order-rank tabular">
+                      {idx === 0 ? '1st' : idx === 1 ? '2nd' : idx === 2 ? '3rd' : '4th'}
+                    </span>
+                    <span
+                      className="player-dot"
+                      style={{ backgroundColor: p.color }}
+                    />
+                    <span className="turn-order-name">{p.name}</span>
+                    <span className="standings-flash-score tabular">
+                      ★{p.stars} · {p.coins}🪙
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Mario Party Jamboree On-Screen Turn / Player Banner */}
+          {centerBanner && (
+            <div
+              key={centerBanner.id}
+              className={`jamboree-turn-banner jamboree-turn-banner--${centerBanner.kind} ${centerBanner.isFinal ? 'is-final' : ''}`}
+              role="status"
+              aria-live="polite"
+            >
+              <div className="jamboree-turn-banner-inner">
+                {centerBanner.kind === 'player' && (
+                  <span
+                    className="jamboree-banner-dot"
+                    style={{ backgroundColor: centerBanner.color }}
+                  />
+                )}
+                <div className="jamboree-turn-banner-title">
+                  {centerBanner.title}
+                </div>
+                {centerBanner.subtitle && (
+                  <div className="jamboree-turn-banner-sub">
+                    {centerBanner.subtitle}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {isViewingMap && phase === 'ready' && (
+            <div className="map-view-floating-bar" role="region" aria-label="Map overview controls">
+              <div className="map-view-meta">
+                <StarIcon size={15} />
+                <span>
+                  Overview · ★ {starZoneLabel} ({activeStarCost}🪙)
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setIsViewingMap(false)}
+              >
+                Back to My Turn
+              </button>
             </div>
           )}
 
@@ -1643,39 +2567,64 @@ export default function PartyGame({
             <p className="status-line">{statusMessage}</p>
 
             {phase === 'ready' && activePlayer?.type === 'human' && (
-              <>
-                {activeOwnedGroups.length > 0 && (
-                  <div className="preroll-items">
-                    <span className="preroll-label">Use Item</span>
-                    <div className="preroll-chips">
-                      {activeOwnedGroups.map(({ id, count, item }) => (
-                        <button
-                          key={id}
-                          type="button"
-                          className="item-chip"
-                          title={item?.description}
-                          onClick={() => handleUseItem(id)}
-                        >
-                          <ItemIcon itemId={id} size={14} />
-                          <span>{item?.name}</span>
-                          {count > 1 && <em className="tabular">×{count}</em>}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
+              isViewingMap ? (
                 <button
                   type="button"
                   className="btn btn-primary btn-roll"
-                  onClick={() => startRoll(activePlayer, { diceCount: 1 })}
+                  onClick={() => setIsViewingMap(false)}
                 >
-                  <DiceIcon size={18} />
-                  <span>
-                    {activePlayer.cursed ? 'Roll Cursed (1–3)' : 'Roll Dice'}
-                  </span>
+                  <CameraIcon size={18} />
+                  <span>Back to My Turn</span>
                 </button>
-              </>
+              ) : (
+                <div className="turn-action-menu" role="group" aria-label="Turn actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-roll turn-action-roll"
+                    onClick={() => startRoll(activePlayer, { diceCount: 1 })}
+                  >
+                    <DiceIcon size={19} />
+                    <span>
+                      {activePlayer.cursed ? 'Roll Cursed (1–3)' : 'Roll'}
+                    </span>
+                  </button>
+
+                  <div className="turn-action-secondary-row">
+                    <button
+                      type="button"
+                      className={`btn turn-action-btn turn-action-btn--items ${activeItemCount === 0 ? 'is-empty' : ''}`}
+                      disabled={activeItemCount === 0}
+                      title={
+                        activeItemCount === 0
+                          ? 'Your item bag is empty (0/3)'
+                          : 'Inspect and use an item'
+                      }
+                      onClick={() => setShowItemBag(true)}
+                    >
+                      <ShopIcon size={16} />
+                      <span>Items</span>
+                      <em className="turn-action-count tabular">
+                        {activeItemCount}/{MAX_ITEMS_PER_PLAYER}
+                      </em>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="btn turn-action-btn turn-action-btn--map"
+                      onClick={() => setIsViewingMap(true)}
+                    >
+                      <CameraIcon size={16} />
+                      <span>View Map</span>
+                    </button>
+                  </div>
+
+                  {activeItemCount === 0 && (
+                    <span className="turn-action-hint">
+                      Bag empty (0/{MAX_ITEMS_PER_PLAYER}) — visit a Shop or Item Space!
+                    </span>
+                  )}
+                </div>
+              )
             )}
           </div>
 
@@ -1771,8 +2720,75 @@ export default function PartyGame({
       </div>
 
       {/* 3D Dice Overlay */}
-      {phase === 'rolling' && diceSession && (
-        <DiceOverlay session={diceSession} onComplete={handleDiceComplete} />
+      {(phase === 'rolling' || phase === 'turnOrder') && diceSession && (
+        <DiceOverlay
+          key={diceSession.id}
+          session={diceSession}
+          onComplete={handleDiceComplete}
+        />
+      )}
+
+      {/* Pre-Roll Item Bag Modal */}
+      {showItemBag && phase === 'ready' && activePlayer?.type === 'human' && (
+        <div className="modal-backdrop">
+          <div className="modal-card modal-card--compact item-bag-modal">
+            <div className="modal-header">
+              <span className="modal-badge modal-badge--item">
+                <ShopIcon size={14} />
+                <span>
+                  Item Bag ({activeItemCount}/{MAX_ITEMS_PER_PLAYER})
+                </span>
+              </span>
+              <span className="modal-player-tag">
+                <span
+                  className="player-dot"
+                  style={{ backgroundColor: activePlayer.color }}
+                />
+                <span>{activePlayer.name}</span>
+              </span>
+            </div>
+
+            <h3 className="modal-title">Use an Item</h3>
+            <p className="modal-desc">
+              Pick an item to activate before rolling your dice.
+            </p>
+
+            <div className="item-bag-list">
+              {activeOwnedGroups.map(({ id, count, item }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="item-bag-row"
+                  onClick={() => {
+                    setShowItemBag(false)
+                    handleUseItem(id)
+                  }}
+                >
+                  <span className="shop-item-pedestal">
+                    <ItemIcon itemId={id} size={18} />
+                  </span>
+                  <div className="item-bag-info">
+                    <div className="item-bag-name">
+                      <span>{item?.name}</span>
+                      {count > 1 && (
+                        <span className="item-bag-qty tabular">×{count}</span>
+                      )}
+                    </div>
+                    <p className="item-bag-desc">{item?.description}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setShowItemBag(false)}
+            >
+              Back
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Custom Dice Picker */}
@@ -1889,10 +2905,77 @@ export default function PartyGame({
           mode="party"
           player={players.find((p) => p.id === pendingShop.playerId)}
           allPlayers={players}
-          items={PARTY_SHOP_ITEMS}
+          items={partyShopItems}
           tileNumber={pendingShop.nodeId}
+          isHomestretch={isHomestretch}
           onBuy={handleShopBuy}
           onSkip={handleShopSkip}
+        />
+      )}
+
+      {/* Homestretch — Last 5 Turns Event */}
+      {phase === 'homestretch' && homestretchModal && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Homestretch Event">
+          {homestretchModal.stage === 'banner' ? (
+            <div className="homestretch-splash-card">
+              <div className="homestretch-eyebrow">LAST 5 TURNS</div>
+              <h2 className="homestretch-title">HOMESTRETCH!</h2>
+              <p className="homestretch-sub">
+                Golden Pipe unlocked in Shops · Same-space Coin Duels are LIVE!
+              </p>
+            </div>
+          ) : (
+            <div className="modal-card modal-card--homestretch">
+              <div className="modal-header">
+                <span className="modal-badge modal-badge--homestretch">
+                  <StarIcon size={14} />
+                  <span>Homestretch · 5 Turns Left!</span>
+                </span>
+                <span className="modal-player-tag">
+                  <span
+                    className="player-dot"
+                    style={{ backgroundColor: homestretchModal.predictedPlayer?.color }}
+                  />
+                  <span>{homestretchModal.predictedPlayer?.name}</span>
+                </span>
+              </div>
+
+              <h3 className="modal-title">Host&apos;s Comeback Prediction!</h3>
+              <p className="modal-desc">
+                I predict <strong>{homestretchModal.predictedPlayer?.name}</strong> could still win it all!{' '}
+                {homestretchModal.predictedPlayer?.type === 'cpu'
+                  ? `${homestretchModal.predictedPlayer.name} is picking a Homestretch Twist…`
+                  : `${homestretchModal.predictedPlayer?.name}, pick 1 Homestretch Twist:`}
+              </p>
+
+              <div className="homestretch-twist-list">
+                {HOMESTRETCH_TWISTS.map((twist) => (
+                  <button
+                    key={twist.id}
+                    type="button"
+                    className="homestretch-twist-btn"
+                    disabled={homestretchModal.predictedPlayer?.type === 'cpu'}
+                    onClick={() => handleSelectHomestretchTwist(twist.id)}
+                  >
+                    <div className="homestretch-twist-head">
+                      <strong>{twist.title}</strong>
+                      <span className="homestretch-twist-pill">{twist.badge}</span>
+                    </div>
+                    <p>{twist.description}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Homestretch Same-Space Coin Duel */}
+      {phase === 'duel' && pendingDuel && (
+        <DuelModal
+          attacker={players.find((p) => p.id === pendingDuel.attackerId)}
+          defender={players.find((p) => p.id === pendingDuel.defenderId)}
+          onComplete={handleDuelComplete}
         />
       )}
 

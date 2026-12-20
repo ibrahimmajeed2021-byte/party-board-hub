@@ -154,7 +154,7 @@ export default function MainMenu({
           <div className="mode-cards mode-cards--three">
             <button
               type="button"
-              className={`mode-card ${selectedMode === 'party' ? 'mode-card--selected' : ''}`}
+              className={`mode-card mode-card--party ${selectedMode === 'party' ? 'mode-card--selected' : ''}`}
               onClick={() => setSelectedMode('party')}
             >
               <div className="mode-card-top">
@@ -163,16 +163,18 @@ export default function MainMenu({
                 </span>
                 <span className="status-badge status-badge--live">Playable</span>
               </div>
-              <h3 className="mode-title">Party Mode</h3>
-              <p className="mode-desc">
-                Classic Star-hunting on multi-tier 3D boards with junctions,
-                team minigame roulette, and Bonus Stars.
-              </p>
+              <div className="mode-card-body">
+                <h3 className="mode-title">Party Mode</h3>
+                <p className="mode-desc">
+                  Classic Star-hunting on multi-tier 3D boards with junctions,
+                  team minigame roulette, and Bonus Stars.
+                </p>
+              </div>
             </button>
 
             <button
               type="button"
-              className={`mode-card ${selectedMode === 'snakes' ? 'mode-card--selected' : ''}`}
+              className={`mode-card mode-card--snakes ${selectedMode === 'snakes' ? 'mode-card--selected' : ''}`}
               onClick={() => setSelectedMode('snakes')}
             >
               <div className="mode-card-top">
@@ -182,16 +184,18 @@ export default function MainMenu({
                 </span>
                 <span className="status-badge status-badge--live">Playable</span>
               </div>
-              <h3 className="mode-title">Snakes &amp; Ladders</h3>
-              <p className="mode-desc">
-                64-tile board with Item Shops, tactical items, special spaces,
-                and end-of-round minigames.
-              </p>
+              <div className="mode-card-body">
+                <h3 className="mode-title">Snakes &amp; Ladders</h3>
+                <p className="mode-desc">
+                  64-tile board with Item Shops, tactical items, special spaces,
+                  and end-of-round minigames.
+                </p>
+              </div>
             </button>
 
             <button
               type="button"
-              className={`mode-card ${selectedMode === 'ludo' ? 'mode-card--selected' : ''}`}
+              className={`mode-card mode-card--ludo ${selectedMode === 'ludo' ? 'mode-card--selected' : ''}`}
               onClick={() => setSelectedMode('ludo')}
             >
               <div className="mode-card-top">
@@ -202,11 +206,13 @@ export default function MainMenu({
                   Playable
                 </span>
               </div>
-              <h3 className="mode-title">Ludo Party</h3>
-              <p className="mode-desc">
-                3D 4-token race with Lucky Sixes, Jinx Tokens, safe stars,
-                captures, shops, and round minigames.
-              </p>
+              <div className="mode-card-body">
+                <h3 className="mode-title">Ludo Party</h3>
+                <p className="mode-desc">
+                  3D 4-token race with Lucky Sixes, Jinx Tokens, safe stars,
+                  captures, shops, and round minigames.
+                </p>
+              </div>
             </button>
           </div>
 

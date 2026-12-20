@@ -23,6 +23,8 @@ const ITEM_EFFECT_TAGS = {
   boardFlipper: 'Flip snakes & ladders',
   safeShield: 'No captures for 1 round',
   doubleExit: '2 tokens exit on 6',
+  warpBox: 'Warp to random space',
+  goldenPipe: 'Warp right to the Star!',
 }
 
 export default function ShopModal({
@@ -31,12 +33,18 @@ export default function ShopModal({
   allPlayers,
   items,
   tileNumber,
+  isHomestretch = false,
   onBuy,
   onSkip,
 }) {
   const [cpuChoice, setCpuChoice] = useState(null)
   const [purchasingId, setPurchasingId] = useState(null)
   const committedRef = useRef(false)
+
+  const visibleItems = useMemo(
+    () => (items || []).filter((item) => !item.homestretchOnly || isHomestretch),
+    [items, isHomestretch],
+  )
 
   const ownedCounts = useMemo(() => {
     const counts = {}
@@ -68,8 +76,8 @@ export default function ShopModal({
     const chosen = isBagFull
       ? null
       : mode === 'ludo'
-        ? chooseLudoCpuShopPurchase(player, allPlayers, items, player.difficulty)
-        : chooseCpuShopPurchase(player, allPlayers, items, player.difficulty)
+        ? chooseLudoCpuShopPurchase(player, allPlayers, visibleItems, player.difficulty)
+        : chooseCpuShopPurchase(player, allPlayers, visibleItems, player.difficulty)
 
     const previewTimer = setTimeout(() => {
       setCpuChoice(chosen ? { type: 'buy', item: chosen } : { type: 'skip' })
@@ -88,12 +96,12 @@ export default function ShopModal({
       clearTimeout(previewTimer)
       clearTimeout(finishTimer)
     }
-  }, [mode, isBagFull, player, allPlayers, items, triggerPurchase, onSkip])
+  }, [mode, isBagFull, player, allPlayers, visibleItems, triggerPurchase, onSkip])
 
   if (!player) return null
 
   const isCpu = player.type === 'cpu'
-  const purchasingItem = items.find((i) => i.id === purchasingId)
+  const purchasingItem = visibleItems.find((i) => i.id === purchasingId)
   const displayCoins = purchasingItem
     ? Math.max(0, player.coins - purchasingItem.price)
     : player.coins
@@ -143,7 +151,7 @@ export default function ShopModal({
         </div>
 
         <div className="shop-grid">
-          {items.map((item) => {
+          {visibleItems.map((item) => {
             const affordable = !isBagFull && player.coins >= item.price
             const owned = ownedCounts[item.id] || 0
             const isHighlighted = cpuChoice?.item?.id === item.id
@@ -158,6 +166,7 @@ export default function ShopModal({
                   affordable ? 'is-affordable' : 'is-unaffordable',
                   isHighlighted ? 'is-selected' : '',
                   isFlashing ? 'is-purchasing' : '',
+                  item.homestretchOnly ? 'shop-item-card--homestretch' : '',
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -169,6 +178,9 @@ export default function ShopModal({
                     <ItemIcon itemId={item.id} size={18} />
                   </span>
                   <div className="shop-item-badges">
+                    {item.homestretchOnly && (
+                      <span className="shop-homestretch-badge">LAST 5 TURNS</span>
+                    )}
                     {owned > 0 && (
                       <span className="shop-owned-badge tabular">
                         ×{owned}

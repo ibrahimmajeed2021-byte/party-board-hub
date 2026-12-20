@@ -379,6 +379,60 @@ export function StarIcon({ size = 16, className = '' }) {
   )
 }
 
+export function WarpBoxIcon({ size = 16, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" strokeWidth="2" />
+      <path
+        d="M9 12a3 3 0 1 1 3 3m0-3v6m-4.5-9.5h9"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function GoldenPipeIcon({ size = 16, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M5 9h14v3.5H5V9Z"
+        fill="#FACC15"
+        stroke="#B45309"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M7 12.5h10v7H7v-7Z"
+        fill="#FDE047"
+        stroke="#B45309"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 3.5l1.1 2.2 2.4.4-1.8 1.7.4 2.4L12 9l-2.1 1.2.4-2.4L8.5 6.1l2.4-.4L12 3.5Z"
+        fill="#F59E0B"
+      />
+    </svg>
+  )
+}
+
+export function DuelIcon({ size = 16, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M5 19l6-6m0 0l7-7v4m-7 3l-2-2m10 8l-6-6m0 0l-7-7v4m7 3l2-2"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 export function CameraIcon({ size = 16, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
@@ -446,6 +500,10 @@ export function ItemIcon({ itemId, size = 16, className = '' }) {
       return <FlipIcon size={size} className={className} />
     case 'doubleExit':
       return <DoubleExitIcon size={size} className={className} />
+    case 'warpBox':
+      return <WarpBoxIcon size={size} className={className} />
+    case 'goldenPipe':
+      return <GoldenPipeIcon size={size} className={className} />
     default:
       return <DiceIcon size={size} className={className} />
   }

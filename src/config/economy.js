@@ -130,16 +130,35 @@ export const SHOP_ITEMS = {
     mode: 'ludo',
     description: 'On your next 6, bring up to 2 tokens out of the Home Yard at once.',
   },
+  warpBox: {
+    id: 'warpBox',
+    name: 'Warp Box',
+    icon: '📦',
+    price: 12,
+    mode: 'party',
+    description: 'Immediately warps you to a random valid space on the board!',
+  },
+  goldenPipe: {
+    id: 'goldenPipe',
+    name: 'Golden Pipe',
+    icon: '🎺',
+    price: 25,
+    mode: 'party',
+    homestretchOnly: true,
+    description: 'Warps you straight to the space just before the active Star Pedestal!',
+  },
 }
 
-export function getShopItemsForMode(mode) {
-  return Object.values(SHOP_ITEMS).filter(
-    (item) => item.mode === 'both' || item.mode === mode,
-  )
+export function getShopItemsForMode(mode, { isHomestretch = false } = {}) {
+  return Object.values(SHOP_ITEMS).filter((item) => {
+    if (item.mode !== 'both' && item.mode !== mode) return false
+    if (item.homestretchOnly && !isHomestretch) return false
+    return true
+  })
 }
 
 export function pickRandomModeItem(mode, isTrailing = false) {
-  const pool = getShopItemsForMode(mode)
+  const pool = getShopItemsForMode(mode, { isHomestretch: false })
   if (pool.length === 0) return null
 
   // Trailing players (3rd/4th) get slightly higher weight on high-value items

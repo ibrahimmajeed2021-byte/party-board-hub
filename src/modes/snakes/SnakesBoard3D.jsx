@@ -20,18 +20,18 @@ const TILE_HEIGHT = 0.44
 const BOARD_TOP_Y = TILE_HEIGHT / 2
 
 const TILE_THEME = {
-  normal: { bg: '#1e232e', accent: '#64748b', tag: '' },
-  start: { bg: '#183329', accent: '#3ecf8e', tag: 'GO' },
-  finish: { bg: '#3b2f13', accent: '#f5b82e', tag: 'WIN' },
-  blue: { bg: '#192c47', accent: '#4ba3e3', tag: '+3' },
-  red: { bg: '#381c21', accent: '#f26457', tag: '-3' },
-  shop: { bg: '#143336', accent: '#2dd4bf', tag: 'SHOP' },
-  item: { bg: '#162b3d', accent: '#38bdf8', tag: 'ITEM' },
-  lucky: { bg: '#173324', accent: '#3ecf8e', tag: 'LUCKY' },
-  unlucky: { bg: '#362516', accent: '#f59e0b', tag: 'OOPS' },
-  event: { bg: '#261f3d', accent: '#a78bfa', tag: 'EVENT' },
-  chanceTime: { bg: '#381c33', accent: '#f472b6', tag: 'CHANCE' },
-  bowser: { bg: '#3d1518', accent: '#ef4444', tag: 'BOWSER' },
+  normal: { bg: '#3B82F6', accent: '#BFDBFE', tag: '' },
+  start: { bg: '#FACC15', accent: '#FEF08A', tag: 'GO' },
+  finish: { bg: '#FACC15', accent: '#FEF08A', tag: 'WIN' },
+  blue: { bg: '#2563EB', accent: '#93C5FD', tag: '+3' },
+  red: { bg: '#EF4444', accent: '#FCA5A5', tag: '-3' },
+  shop: { bg: '#10B981', accent: '#A7F3D0', tag: 'SHOP' },
+  item: { bg: '#06B6D4', accent: '#A5F3FC', tag: 'ITEM' },
+  lucky: { bg: '#10B981', accent: '#6EE7B7', tag: 'LUCKY' },
+  unlucky: { bg: '#F59E0B', accent: '#FDE68A', tag: 'OOPS' },
+  event: { bg: '#8B5CF6', accent: '#DDD6FE', tag: 'EVENT' },
+  chanceTime: { bg: '#EC4899', accent: '#FBCFE8', tag: 'CHANCE' },
+  bowser: { bg: '#DC2626', accent: '#FCA5A5', tag: 'BOWSER' },
 }
 
 const GLOW_RING_TYPES = new Set([
