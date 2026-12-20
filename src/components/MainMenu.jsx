@@ -1,0 +1,261 @@
+import { useState } from 'react'
+import { CPU_DIFFICULTIES } from '../engine/cpuAI'
+import { DiceIcon, LadderIcon, SnakeIcon, TargetIcon } from './Icons'
+
+const PLAYER_COLORS = [
+  { id: 'coral', name: 'Coral', hex: '#F26457' },
+  { id: 'sky', name: 'Sky', hex: '#4BA3E3' },
+  { id: 'mint', name: 'Mint', hex: '#3ECF8E' },
+  { id: 'amber', name: 'Amber', hex: '#F5B82E' },
+  { id: 'lavender', name: 'Lavender', hex: '#A78BFA' },
+  { id: 'rose', name: 'Rose', hex: '#F472B6' },
+]
+
+const DEFAULT_PLAYERS = [
+  { id: 'p1', name: 'Player 1', color: '#F26457', type: 'human', difficulty: 'normal' },
+  { id: 'p2', name: 'CPU 2', color: '#4BA3E3', type: 'cpu', difficulty: 'normal' },
+  { id: 'p3', name: 'CPU 3', color: '#3ECF8E', type: 'cpu', difficulty: 'easy' },
+  { id: 'p4', name: 'CPU 4', color: '#F5B82E', type: 'cpu', difficulty: 'hard' },
+]
+
+export default function MainMenu({ initialPlayers, onStartGame }) {
+  const [selectedMode, setSelectedMode] = useState('snakes')
+  const [playerCount, setPlayerCount] = useState(
+    initialPlayers?.length >= 2 && initialPlayers?.length <= 4
+      ? initialPlayers.length
+      : 2,
+  )
+  const [players, setPlayers] = useState(() => {
+    if (initialPlayers && initialPlayers.length >= 2) {
+      return DEFAULT_PLAYERS.map((def, idx) => initialPlayers[idx] || def)
+    }
+    return DEFAULT_PLAYERS
+  })
+
+  const activePlayers = players.slice(0, playerCount)
+
+  function updatePlayer(index, patch) {
+    setPlayers((prev) => {
+      const next = [...prev]
+      if (patch.color) {
+        const conflictIdx = next.findIndex(
+          (p, i) => i !== index && p.color === patch.color,
+        )
+        if (conflictIdx !== -1) {
+          next[conflictIdx] = {
+            ...next[conflictIdx],
+            color: next[index].color,
+          }
+        }
+      }
+      next[index] = { ...next[index], ...patch }
+      return next
+    })
+  }
+
+  function handleTypeChange(index, newType) {
+    const current = players[index]
+    const defaultHumanName = `Player ${index + 1}`
+    const defaultCpuName = `CPU ${index + 1}`
+    const shouldRename =
+      current.name === defaultHumanName ||
+      current.name === defaultCpuName ||
+      current.name.trim() === ''
+
+    updatePlayer(index, {
+      type: newType,
+      name: shouldRename
+        ? newType === 'cpu'
+          ? defaultCpuName
+          : defaultHumanName
+        : current.name,
+    })
+  }
+
+  function handleStart() {
+    const sanitized = activePlayers.map((p, idx) => ({
+      ...p,
+      name:
+        p.name.trim() ||
+        (p.type === 'cpu' ? `CPU ${idx + 1}` : `Player ${idx + 1}`),
+    }))
+    onStartGame(selectedMode, sanitized)
+  }
+
+  return (
+    <div className="menu-page">
+      <header className="menu-hero">
+        <div className="hero-pill">
+          <DiceIcon size={14} />
+          <span>Party Board Hub</span>
+        </div>
+        <h1 className="hero-title">Tabletop Party, Anywhere.</h1>
+        <p className="hero-subtitle">
+          Select a board, configure 2–4 humans or CPUs, and battle through items and round minigames.
+        </p>
+      </header>
+
+      <main className="menu-grid">
+        <section className="panel" aria-labelledby="mode-heading">
+          <div className="panel-header">
+            <h2 id="mode-heading">Game Mode</h2>
+          </div>
+
+          <div className="mode-cards">
+            <button
+              type="button"
+              className={`mode-card ${selectedMode === 'snakes' ? 'mode-card--selected' : ''}`}
+              onClick={() => setSelectedMode('snakes')}
+            >
+              <div className="mode-card-top">
+                <span className="mode-icon-pair">
+                  <SnakeIcon size={18} />
+                  <LadderIcon size={18} />
+                </span>
+                <span className="status-badge status-badge--live">Playable</span>
+              </div>
+              <h3 className="mode-title">Snakes &amp; Ladders</h3>
+              <p className="mode-desc">
+                64-tile board with Item Shops, 6 tactical items, special spaces, and end-of-round minigames.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              className={`mode-card ${selectedMode === 'ludo' ? 'mode-card--selected' : ''}`}
+              onClick={() => setSelectedMode('ludo')}
+            >
+              <div className="mode-card-top">
+                <span className="mode-icon-pair">
+                  <TargetIcon size={18} />
+                </span>
+                <span className="status-badge status-badge--live">
+                  Playable
+                </span>
+              </div>
+              <h3 className="mode-title">Ludo Party</h3>
+              <p className="mode-desc">
+                3D 4-token race with Lucky Sixes, Jinx Tokens, safe stars,
+                captures, shops, and round minigames.
+              </p>
+            </button>
+          </div>
+        </section>
+
+        <section className="panel" aria-labelledby="players-heading">
+          <div className="panel-header panel-header--row">
+            <h2 id="players-heading">Players</h2>
+            <div className="segmented" role="group" aria-label="Player count">
+              {[2, 3, 4].map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  className={`segmented-btn ${playerCount === count ? 'is-active' : ''}`}
+                  onClick={() => setPlayerCount(count)}
+                >
+                  {count}P
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="player-setup-list">
+            {activePlayers.map((player, index) => (
+              <div key={player.id} className="player-setup-row">
+                <div className="player-setup-main">
+                  <span
+                    className="player-token-preview"
+                    style={{ backgroundColor: player.color }}
+                    aria-hidden="true"
+                  >
+                    {index + 1}
+                  </span>
+
+                  <input
+                    type="text"
+                    className="player-name-input"
+                    value={player.name}
+                    maxLength={16}
+                    aria-label={`Player ${index + 1} name`}
+                    onChange={(e) =>
+                      updatePlayer(index, { name: e.target.value })
+                    }
+                  />
+
+                  <div className="segmented segmented--sm">
+                    <button
+                      type="button"
+                      className={`segmented-btn ${player.type === 'human' ? 'is-active' : ''}`}
+                      onClick={() => handleTypeChange(index, 'human')}
+                    >
+                      Human
+                    </button>
+                    <button
+                      type="button"
+                      className={`segmented-btn ${player.type === 'cpu' ? 'is-active' : ''}`}
+                      onClick={() => handleTypeChange(index, 'cpu')}
+                    >
+                      CPU
+                    </button>
+                  </div>
+                </div>
+
+                <div className="player-setup-sub">
+                  <div className="color-swatches" role="group" aria-label="Token colour">
+                    {PLAYER_COLORS.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        title={c.name}
+                        aria-label={`${c.name} token`}
+                        className={`color-swatch ${player.color === c.hex ? 'is-selected' : ''}`}
+                        style={{ backgroundColor: c.hex }}
+                        onClick={() => updatePlayer(index, { color: c.hex })}
+                      />
+                    ))}
+                  </div>
+
+                  {player.type === 'cpu' && (
+                    <div
+                      className="segmented segmented--xs"
+                      role="group"
+                      aria-label="CPU difficulty"
+                    >
+                      {Object.values(CPU_DIFFICULTIES).map((diff) => (
+                        <button
+                          key={diff.id}
+                          type="button"
+                          className={`segmented-btn ${player.difficulty === diff.id ? 'is-active' : ''}`}
+                          onClick={() =>
+                            updatePlayer(index, { difficulty: diff.id })
+                          }
+                        >
+                          {diff.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      <footer className="menu-footer">
+        <button
+          type="button"
+          className="btn btn-primary btn-lg"
+          onClick={handleStart}
+        >
+          <DiceIcon size={18} />
+          <span>
+            {selectedMode === 'ludo'
+              ? 'Start Ludo Party'
+              : 'Start Snakes & Ladders'}
+          </span>
+        </button>
+      </footer>
+    </div>
+  )
+}

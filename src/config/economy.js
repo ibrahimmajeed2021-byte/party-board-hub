@@ -1,0 +1,157 @@
+export const STARTING_COINS = 10
+export const MAX_ITEMS_PER_PLAYER = 3
+
+export const MINIGAME_PAYOUTS = {
+  1: 10,
+  2: 6,
+  3: 3,
+  4: 1,
+}
+
+export const SPACE_COINS = {
+  blue: 3,
+  red: -3,
+  luckySmall: 5,
+  luckyBig: 10,
+  unlucky: -5,
+  bowserPenalty: -15,
+}
+
+export const SHOP_ITEMS = {
+  doubleDice: {
+    id: 'doubleDice',
+    name: 'Double Dice',
+    icon: '🎲🎲',
+    price: 10,
+    mode: 'both',
+    description: 'Roll two dice (2–12) on your turn.',
+  },
+  tripleDice: {
+    id: 'tripleDice',
+    name: 'Triple Dice',
+    icon: '🎲✨',
+    price: 18,
+    mode: 'both',
+    description: 'Roll three dice (3–18) on your turn.',
+  },
+  cursedDice: {
+    id: 'cursedDice',
+    name: 'Cursed Dice',
+    icon: '😈',
+    price: 8,
+    mode: 'both',
+    description: 'Forces a chosen opponent to roll 1–3 on their next turn.',
+  },
+  customDice: {
+    id: 'customDice',
+    name: 'Custom Dice',
+    icon: '🎯',
+    price: 22,
+    mode: 'both',
+    description: 'Pick your exact roll from 1 to 6.',
+  },
+  snakeShield: {
+    id: 'snakeShield',
+    name: 'Snake Shield',
+    icon: '🛡️',
+    price: 12,
+    mode: 'snakes',
+    description: 'Automatically blocks the next snake slide.',
+  },
+  swapPipe: {
+    id: 'swapPipe',
+    name: 'Swap Pipe',
+    icon: '🌀',
+    price: 20,
+    mode: 'snakes',
+    description: 'Swap board positions with a chosen opponent.',
+  },
+  luckySix: {
+    id: 'luckySix',
+    name: 'Lucky Six',
+    icon: '🍀',
+    price: 12,
+    mode: 'ludo',
+    description: 'Guarantees a 6 on your next Ludo roll.',
+  },
+  jinxToken: {
+    id: 'jinxToken',
+    name: 'Jinx Token',
+    icon: '⚡',
+    price: 10,
+    mode: 'ludo',
+    description: 'Knocks an opponent token back 3 spaces.',
+  },
+  coinMagnet: {
+    id: 'coinMagnet',
+    name: 'Coin Magnet',
+    icon: '🧲',
+    price: 12,
+    mode: 'both',
+    description: 'Steal up to 5 coins from a chosen opponent.',
+  },
+  goldenBoot: {
+    id: 'goldenBoot',
+    name: 'Golden Boot',
+    icon: '🥾',
+    price: 16,
+    mode: 'both',
+    description: 'Doubles your next coin gain bonus this turn.',
+  },
+  ladderBoost: {
+    id: 'ladderBoost',
+    name: 'Ladder Boost',
+    icon: '🚀',
+    price: 14,
+    mode: 'snakes',
+    description: '+4 bonus tiles after your next ladder climb.',
+  },
+  boardFlipper: {
+    id: 'boardFlipper',
+    name: 'Board Flipper',
+    icon: '🔄',
+    price: 18,
+    mode: 'snakes',
+    description: 'Immediately flips snakes and ladders for 1 round.',
+  },
+  safeShield: {
+    id: 'safeShield',
+    name: 'Safe Shield',
+    icon: '🛡️',
+    price: 14,
+    mode: 'ludo',
+    description: 'Protects your active tokens from capture for 1 full round.',
+  },
+  doubleExit: {
+    id: 'doubleExit',
+    name: 'Double Exit',
+    icon: '🚪',
+    price: 16,
+    mode: 'ludo',
+    description: 'On your next 6, bring up to 2 tokens out of the Home Yard at once.',
+  },
+}
+
+export function getShopItemsForMode(mode) {
+  return Object.values(SHOP_ITEMS).filter(
+    (item) => item.mode === 'both' || item.mode === mode,
+  )
+}
+
+export function pickRandomModeItem(mode, isTrailing = false) {
+  const pool = getShopItemsForMode(mode)
+  if (pool.length === 0) return null
+
+  // Trailing players (3rd/4th) get slightly higher weight on high-value items
+  const weighted = pool.map((item) => ({
+    item,
+    weight: isTrailing && item.price >= 16 ? 2.1 : 1,
+  }))
+  const total = weighted.reduce((s, e) => s + e.weight, 0)
+  let roll = Math.random() * total
+  for (const entry of weighted) {
+    roll -= entry.weight
+    if (roll <= 0) return entry.item
+  }
+  return pool[pool.length - 1]
+}
