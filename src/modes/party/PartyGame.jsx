@@ -3042,8 +3042,10 @@ export default function PartyGame({
             <span>{activeDistToStar} to ★</span>
           </span>
           <span className="star-loc-pill">
-            <span>
-              {starZoneLabel} ({activeStarCost}🪙)
+            <span>{starZoneLabel}</span>
+            <span className="star-cost-inline tabular">
+              (<CoinIcon size={14} />
+              <span>{activeStarCost}</span>)
             </span>
           </span>
         </div>
@@ -3379,8 +3381,10 @@ export default function PartyGame({
             <div className="map-view-floating-bar" role="region" aria-label="Map overview controls">
               <div className="map-view-meta">
                 <StarIcon size={15} />
-                <span>
-                  Overview · ★ {starZoneLabel} ({activeStarCost}🪙)
+                <span>Overview · ★ {starZoneLabel}</span>
+                <span className="star-cost-inline tabular">
+                  (<CoinIcon size={14} />
+                  <span>{activeStarCost}</span>)
                 </span>
               </div>
               <button

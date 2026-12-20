@@ -7437,3 +7437,117 @@ button {
     bottom: 10px;
   }
 }
+
+/* Inline gold CoinIcon alignment inside Star Cost pills */
+.star-cost-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 800;
+}
+
+/* ==========================================================================
+   TRUE EDGE-TO-EDGE BOARD FULLSCREEN (MAC DESKTOP + IPHONE SAFARI)
+   ========================================================================== */
+html.board-fullscreen,
+html.board-fullscreen body {
+  overflow: hidden;
+  height: 100dvh;
+}
+
+html.board-fullscreen .app-shell {
+  max-width: none;
+  padding: 0;
+  margin: 0;
+}
+
+html.board-fullscreen .board-3d-frame,
+html.board-fullscreen .board-3d-frame--full {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  border: none;
+  margin: 0;
+  z-index: 40;
+  box-shadow: none;
+}
+
+html.board-fullscreen .game-topbar {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 50;
+  pointer-events: none;
+}
+
+html.board-fullscreen .topbar-left,
+html.board-fullscreen .topbar-right {
+  pointer-events: auto;
+}
+
+html.board-fullscreen .game-topbar .btn-ghost,
+html.board-fullscreen .round-pill,
+html.board-fullscreen .turn-pill,
+html.board-fullscreen .star-loc-pill {
+  background: rgba(255, 253, 247, 0.88);
+  backdrop-filter: blur(8px);
+}
+
+html.board-fullscreen .party-toast-pill {
+  position: fixed;
+  top: calc(max(10px, env(safe-area-inset-top)) + 44px);
+  z-index: 48;
+}
+
+html.board-fullscreen .bottom-player-strip {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 49;
+  margin-top: 0;
+}
+
+html.board-fullscreen .party-console-body--strip .party-turn-dock,
+html.board-fullscreen .party-console-body--strip .jamboree-host-card,
+html.board-fullscreen .party-console-body--strip .jamboree-order-card,
+html.board-fullscreen .party-console-body--strip .junction-floating-bar,
+html.board-fullscreen .party-console-body--strip .map-view-floating-bar {
+  position: fixed;
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 88px);
+  z-index: 50;
+}
+
+html.board-fullscreen .jamboree-turn-banner,
+html.board-fullscreen .item-banner {
+  position: fixed;
+  z-index: 52;
+}
+
+/* Snakes & Ludo HUD floats cleanly over edge-to-edge 3D board */
+html.board-fullscreen .hud-column {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 48;
+  width: min(300px, calc(100vw - 24px));
+  max-height: 58dvh;
+  overflow-y: auto;
+}
+
+html.board-fullscreen .toast-bar,
+html.board-fullscreen .board-legend {
+  position: relative;
+  z-index: 46;
+}
+
+/* Keep modals & 3D Dice Overlay strictly above fullscreen board & HUD */
+html.board-fullscreen .modal-backdrop,
+html.board-fullscreen .dice-overlay-backdrop {
+  z-index: 70;
+}
