@@ -7,6 +7,7 @@ import SnakesGame from './modes/snakes/SnakesGame'
 
 const DEFAULT_PARTY_OPTIONS = {
   board: 'skylineSpire',
+  ruleset: 'party',
   maxTurns: 15,
   minigamePack: 'all',
   bonusStars: true,

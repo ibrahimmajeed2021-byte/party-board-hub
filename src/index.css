@@ -6955,3 +6955,171 @@ button {
     font-size: 0.84rem;
   }
 }
+
+/* ==========================================================================
+   MILESTONE 6.0: PRO RULES, 3-GAME VOTING, ALLY BADGES & STOCK PILLS
+   ========================================================================== */
+.party-opt-pill--pro.is-selected {
+  border-color: #7c3aed;
+  background: linear-gradient(180deg, #a78bfa 0%, #7c3aed 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 0 #5b21b6;
+}
+
+.pro-rules-note {
+  font-size: 0.76rem;
+  line-height: 1.38;
+  color: #5b21b6;
+  font-weight: 700;
+  background: #f5f3ff;
+  border: 1.5px solid #ddd6fe;
+  border-radius: 10px;
+  padding: 6px 9px;
+}
+
+.status-badge--pro,
+.modal-badge--pro {
+  background: linear-gradient(180deg, #ede9fe 0%, #ddd6fe 100%);
+  color: #5b21b6;
+  border: 2px solid #8b5cf6;
+}
+
+.modal-card--pro-draft {
+  max-width: 470px;
+  border-color: #8b5cf6;
+}
+
+.modal-actions--stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Pro Rules 3-Game Minigame Voting */
+.pro-vote-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pro-vote-prompt {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.pro-vote-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pro-vote-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 11px 10px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 2px solid #cbd5e1;
+  color: #1e293b;
+  text-align: left;
+  box-shadow: 0 4px 0 #cbd5e1;
+  transition: transform 0.1s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.pro-vote-card:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #0ea5e9;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #0284c7;
+}
+
+.pro-vote-card.is-winner {
+  background: linear-gradient(180deg, #fef9c3 0%, #fef08a 100%);
+  border-color: #f59e0b;
+  box-shadow: 0 4px 0 #d97706;
+}
+
+.pro-vote-card strong {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.pro-vote-card span {
+  font-size: 0.72rem;
+  line-height: 1.32;
+  color: #475569;
+  flex: 1;
+}
+
+.pro-vote-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 12px;
+}
+
+.ally-advantage-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #ecfeff;
+  border: 2px solid #06b6d4;
+  color: #0e7490;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.mini-status--ally {
+  border-width: 1.5px;
+  border-style: solid;
+  font-weight: 900;
+}
+
+/* Pro Shop Stock & Penny Discount */
+.shop-discount-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #d1fae5;
+  border: 1.5px solid #10b981;
+  color: #047857;
+  font-size: 0.68rem;
+  font-weight: 900;
+}
+
+.shop-stock-badge {
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #5b21b6;
+  border: 1px solid #c4b5fd;
+}
+
+.shop-stock-badge.is-out {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.duel-wager-btn--star {
+  background: linear-gradient(180deg, #a78bfa 0%, #7c3aed 100%);
+  border-color: #5b21b6;
+  color: #ffffff;
+  box-shadow: 0 4px 0 #4c1d95;
+}
+
+@media (max-width: 560px) {
+  .pro-vote-grid {
+    grid-template-columns: 1fr;
+  }
+}

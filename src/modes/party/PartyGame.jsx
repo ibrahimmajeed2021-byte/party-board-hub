@@ -22,6 +22,15 @@ import RouletteWheelModal from '../../components/RouletteWheelModal'
 import ShopModal from '../../components/ShopModal'
 import SpaceEventModal from '../../components/SpaceEventModal'
 import {
+  ALLY_DURATION_TURNS,
+  pickRandomAlly,
+} from '../../config/allies'
+import {
+  evaluateBonusStarAwards,
+  getBonusStarDef,
+  pickRandomBonusStarIds,
+} from '../../config/bonusStars'
+import {
   getShopItemsForMode,
   MAX_ITEMS_PER_PLAYER,
   pickRandomModeItem,
@@ -185,6 +194,16 @@ function loadCameraMode() {
   }
 }
 
+const PRO_DRAFT_ITEMS = ['doubleDice', 'turboShroom', 'warpBox', 'cursedDice']
+
+function createInitialShopStock() {
+  const stock = {}
+  for (const item of getShopItemsForMode('party', { isHomestretch: true })) {
+    stock[item.id] = item.homestretchOnly ? 1 : 2
+  }
+  return stock
+}
+
 function createInitialPlayers(configs) {
   return configs.map((cfg) => ({
     ...cfg,
@@ -195,11 +214,17 @@ function createInitialPlayers(configs) {
     cursed: false,
     goldenBoot: false,
     turboBoost: false,
+    ally: null,
     alignment: 'good',
     stats: {
       maxCoins: STARTING_COINS,
       minigameWins: 0,
       eventSpaces: 0,
+      itemsUsed: 0,
+      spacesMoved: 0,
+      misfortuneSpaces: 0,
+      itemsBought: 0,
+      chaosSpaces: 0,
     },
   }))
 }
@@ -318,56 +343,12 @@ function choosePartyCpuItem(player, allPlayers, board, starNodeId, gimmick) {
   return null
 }
 
-function buildBonusStarAwards(players) {
-  const maxCoinPeak = Math.max(...players.map((p) => p.stats?.maxCoins ?? p.coins))
-  const maxWins = Math.max(...players.map((p) => p.stats?.minigameWins ?? 0))
-  const maxEvents = Math.max(...players.map((p) => p.stats?.eventSpaces ?? 0))
-
-  const richWinners = players.filter(
-    (p) => (p.stats?.maxCoins ?? p.coins) === maxCoinPeak,
-  )
-  const minigameWinners =
-    maxWins > 0
-      ? players.filter((p) => (p.stats?.minigameWins ?? 0) === maxWins)
-      : []
-  const eventWinners =
-    maxEvents > 0
-      ? players.filter((p) => (p.stats?.eventSpaces ?? 0) === maxEvents)
-      : []
-
-  return [
-    {
-      id: 'rich',
-      title: 'Rich Star',
-      subtitle: `Peak coin balance (${maxCoinPeak} coins)`,
-      winners: richWinners,
-    },
-    {
-      id: 'minigame',
-      title: 'Minigame Star',
-      subtitle:
-        maxWins > 0
-          ? `Most minigame victories (${maxWins} win${maxWins === 1 ? '' : 's'})`
-          : 'No minigame wins recorded',
-      winners: minigameWinners,
-    },
-    {
-      id: 'event',
-      title: 'Event Star',
-      subtitle:
-        maxEvents > 0
-          ? `Most Event & Chance spaces (${maxEvents})`
-          : 'No Event spaces landed on',
-      winners: eventWinners,
-    },
-  ]
-}
-
 export default function PartyGame({
   playerConfigs,
   theme = 'obsidian',
   partyOptions = {
     board: 'skylineSpire',
+    ruleset: 'party',
     maxTurns: 15,
     minigamePack: 'all',
     bonusStars: true,
@@ -375,10 +356,12 @@ export default function PartyGame({
   onBackToMenu,
 }) {
   const boardId = partyOptions?.board || 'skylineSpire'
+  const ruleset = partyOptions?.ruleset === 'pro' ? 'pro' : 'party'
+  const isProRules = ruleset === 'pro'
   const board = useMemo(() => getPartyBoard(boardId), [boardId])
-  const maxTurns = partyOptions?.maxTurns || 15
+  const maxTurns = partyOptions?.maxTurns || (isProRules ? 12 : 15)
   const minigamePack = partyOptions?.minigamePack || 'all'
-  const bonusStarsEnabled = partyOptions?.bonusStars !== false
+  const bonusStarsEnabled = isProRules ? true : partyOptions?.bonusStars !== false
 
   const [players, setPlayers] = useState(() =>
     createInitialPlayers(playerConfigs),
@@ -401,6 +384,14 @@ export default function PartyGame({
   const [pendingVsBattle, setPendingVsBattle] = useState(null)
   const [pendingPhantom, setPendingPhantom] = useState(null)
   const [phantomStep, setPhantomStep] = useState('menu') // 'menu' | 'stealCoins' | 'stealStar'
+  const [proBonusStarId, setProBonusStarId] = useState(
+    () => pickRandomBonusStarIds(1)[0],
+  )
+  const [proDraftIdx, setProDraftIdx] = useState(0)
+  const [shopStock, setShopStock] = useState(() => createInitialShopStock())
+  const [pendingProLucky, setPendingProLucky] = useState(null)
+  const [roamingAlly, setRoamingAlly] = useState(null)
+  const [pendingAllyShowdown, setPendingAllyShowdown] = useState(null)
 
   const [starNodeId, setStarNodeId] = useState(() => board.pickNextStarNode(null))
   const [gimmickState, setGimmickState] = useState(() =>
@@ -446,6 +437,7 @@ export default function PartyGame({
   const homestretchTriggeredRef = useRef(false)
   const doubleSpacesRef = useRef(false)
   const duelCheckedTurnRef = useRef(false)
+  const roamingAllyRef = useRef(null)
   const mountedRef = useRef(true)
 
   const clearBannerTimers = useCallback(() => {
@@ -580,13 +572,20 @@ export default function PartyGame({
   )
 
   const removeOneItem = useCallback(
-    (playerId, itemId) => {
+    (playerId, itemId, { countAsUsed = true } = {}) => {
       updatePlayerById(playerId, (p) => {
         const idx = p.items.indexOf(itemId)
         if (idx === -1) return p
         const nextItems = [...p.items]
         nextItems.splice(idx, 1)
-        return { ...p, items: nextItems }
+        return {
+          ...p,
+          items: nextItems,
+          stats: {
+            ...p.stats,
+            itemsUsed: (p.stats?.itemsUsed || 0) + (countAsUsed ? 1 : 0),
+          },
+        }
       })
     },
     [updatePlayerById],
@@ -699,6 +698,18 @@ export default function PartyGame({
       setIsViewingMap(false)
       setPhase('playerBanner')
       setStatusMessage(`${targetPlayer.name}'s turn on ${board.name}!`)
+
+      // Spark Ally perk: +3 coins at turn start
+      if (targetPlayer.ally?.id === 'spark') {
+        adjustCoins(targetPlayer.id, 3)
+        showBanner(
+          `Spark Ally: ${targetPlayer.name} gained +3 coins!`,
+          null,
+          '#06b6d4',
+          1200,
+        )
+        addLog(`Spark Ally gave ${targetPlayer.name} +3 turn-start coins!`)
+      }
       setCenterBanner({
         id: `${Date.now()}_${Math.random()}`,
         kind: 'player',
@@ -718,7 +729,7 @@ export default function PartyGame({
       }, 950)
       bannerTimersRef.current.push(t)
     },
-    [board.name, clearBannerTimers],
+    [addLog, adjustCoins, board.name, clearBannerTimers, showBanner],
   )
 
   const beginRoundWithBanners = useCallback(
@@ -804,6 +815,21 @@ export default function PartyGame({
       }
     }
 
+    // Decrement active Ally turn timer at the end of the owner's turn
+    if (actor?.ally) {
+      const nextTurns = (actor.ally.turnsLeft ?? 1) - 1
+      if (nextTurns <= 0) {
+        const allyName = actor.ally.name
+        updatePlayerById(actor.id, { ally: null })
+        addLog(`${actor.name}'s Ally ${allyName} waved goodbye!`)
+      } else {
+        updatePlayerById(actor.id, (p) => ({
+          ...p,
+          ally: p.ally ? { ...p.ally, turnsLeft: nextTurns } : null,
+        }))
+      }
+    }
+
     const nextIdx = idx + 1
 
     if (nextIdx >= list.length) {
@@ -815,13 +841,43 @@ export default function PartyGame({
     }
 
     beginPlayerTurnWithBanner(nextIdx, list[nextIdx])
-  }, [beginPlayerTurnWithBanner, maxTurns])
+  }, [addLog, beginPlayerTurnWithBanner, maxTurns, updatePlayerById])
 
   const handleDuelComplete = useCallback(
-    ({ winner, loser, wager }) => {
+    ({ winner, loser, wager, wagerType = 'coins' }) => {
       const duel = pendingDuel
       setPendingDuel(null)
       if (winner && loser && wager > 0) {
+        if (wagerType === 'star') {
+          updatePlayerById(loser.id, (p) => ({
+            ...p,
+            stars: Math.max(0, p.stars - 1),
+          }))
+          updatePlayerById(winner.id, (p) => ({
+            ...p,
+            stars: p.stars + 1,
+          }))
+          ladderClimb()
+          if (duel?.nodeId !== undefined) {
+            triggerFx(duel.nodeId, '#facc15', 30, 0.3)
+          }
+          showBanner(
+            `STAR DUEL! ${winner.name} won a Golden Star from ${loser.name}!`,
+            null,
+            '#facc15',
+            1750,
+          )
+          addLog(`Star Duel: ${winner.name} won 1 Golden Star from ${loser.name}!`)
+          triggerStandingsFlash('Star Duel Standings', () => {
+            if (duel?.fromItem) {
+              setPhase('ready')
+            } else {
+              advanceTurn()
+            }
+          })
+          return
+        }
+
         adjustCoins(loser.id, -wager)
         adjustCoins(winner.id, wager)
         if (duel?.nodeId !== undefined) {
@@ -845,7 +901,16 @@ export default function PartyGame({
         if (mountedRef.current) advanceTurn()
       }, 360)
     },
-    [addLog, adjustCoins, advanceTurn, pendingDuel, showBanner, triggerFx],
+    [
+      addLog,
+      adjustCoins,
+      advanceTurn,
+      pendingDuel,
+      showBanner,
+      triggerFx,
+      triggerStandingsFlash,
+      updatePlayerById,
+    ],
   )
 
   const continueMovementRef = useRef(null)
@@ -872,7 +937,7 @@ export default function PartyGame({
         return
       }
 
-      if (node.type === 'vs') {
+      if (node.type === 'vs' || (isProRules && node.type === 'chanceTime')) {
         let collectedPot = 0
         for (const p of playersRef.current) {
           const ante = Math.min(10, p.coins)
@@ -892,10 +957,13 @@ export default function PartyGame({
       }
 
       if (node.type === 'blue') {
-        const blueAmount = doubleSpacesRef.current ? 6 : SPACE_COINS.blue
-        const gained = adjustCoins(playerId, blueAmount, { allowBoot: true })
+        const baseBlue = doubleSpacesRef.current ? 6 : SPACE_COINS.blue
+        const hasAlly = Boolean(player.ally)
+        const gained = adjustCoins(playerId, hasAlly ? baseBlue * 2 : baseBlue, {
+          allowBoot: true,
+        })
         addLog(
-          `${player.name} landed on Blue Space (+${gained} coins${doubleSpacesRef.current ? ' · 2×!' : ''}).`,
+          `${player.name} landed on Blue Space (+${gained} coins${hasAlly ? ' · ×2 Ally!' : doubleSpacesRef.current ? ' · 2×!' : ''}).`,
         )
         setStatusMessage(`${player.name} gained +${gained} coins!`)
         setTimeout(() => {
@@ -905,10 +973,18 @@ export default function PartyGame({
       }
 
       if (node.type === 'red') {
-        const redAmount = doubleSpacesRef.current ? -6 : SPACE_COINS.red
-        const lost = adjustCoins(playerId, redAmount)
+        updatePlayerById(playerId, (p) => ({
+          ...p,
+          stats: {
+            ...p.stats,
+            misfortuneSpaces: (p.stats?.misfortuneSpaces || 0) + 1,
+          },
+        }))
+        const baseRed = doubleSpacesRef.current ? -6 : SPACE_COINS.red
+        const hasAlly = Boolean(player.ally)
+        const lost = adjustCoins(playerId, hasAlly ? baseRed * 2 : baseRed)
         addLog(
-          `${player.name} landed on Red Space (${lost} coins${doubleSpacesRef.current ? ' · 2×!' : ''}).`,
+          `${player.name} landed on Red Space (${lost} coins${hasAlly ? ' · ×2 Ally!' : doubleSpacesRef.current ? ' · 2×!' : ''}).`,
         )
         setStatusMessage(`${player.name} lost ${Math.abs(lost)} coins.`)
         setTimeout(() => {
@@ -917,8 +993,49 @@ export default function PartyGame({
         return
       }
 
-      if (node.type === 'lucky' || node.type === 'unlucky') {
-        setPendingRoulette({ playerId, spaceType: node.type })
+      if (node.type === 'lucky') {
+        if (isProRules) {
+          setPendingProLucky({ playerId })
+          setPhase('proLucky')
+          return
+        }
+        setPendingRoulette({ playerId, spaceType: 'lucky' })
+        setPhase('roulette')
+        return
+      }
+
+      if (node.type === 'unlucky') {
+        updatePlayerById(playerId, (p) => ({
+          ...p,
+          stats: {
+            ...p.stats,
+            misfortuneSpaces: (p.stats?.misfortuneSpaces || 0) + 1,
+          },
+        }))
+        if (isProRules) {
+          const ranked = rankPartyPlayers(playersRef.current)
+          const lastPlace = ranked[ranked.length - 1]
+          const gift = Math.min(7, player.coins)
+          if (lastPlace && lastPlace.id !== player.id && gift > 0) {
+            adjustCoins(player.id, -gift)
+            adjustCoins(lastPlace.id, gift)
+            showBanner(
+              `Pro Unlucky: ${player.name} gave ${gift} coins to ${lastPlace.name}!`,
+              null,
+              '#f59e0b',
+              1450,
+            )
+            addLog(`Unlucky Space (Pro): ${player.name} gave ${gift} coins to ${lastPlace.name}.`)
+          } else {
+            adjustCoins(player.id, -gift)
+            addLog(`Unlucky Space (Pro): ${player.name} lost ${gift} coins.`)
+          }
+          setTimeout(() => {
+            if (mountedRef.current) advanceTurn()
+          }, 580)
+          return
+        }
+        setPendingRoulette({ playerId, spaceType: 'unlucky' })
         setPhase('roulette')
         return
       }
@@ -963,8 +1080,32 @@ export default function PartyGame({
       }
 
       if (node.type === 'bowser') {
-        const outcome = pickWeightedOutcome('bowser')
+        updatePlayerById(playerId, (p) => ({
+          ...p,
+          stats: { ...p.stats, chaosSpaces: (p.stats?.chaosSpaces || 0) + 1 },
+        }))
         triggerFx(nodeId, '#ef4444', 22, 0.35)
+        if (isProRules) {
+          snakeSlide()
+          if (player.stars >= 1) {
+            updatePlayerById(player.id, (p) => ({
+              ...p,
+              stars: Math.max(0, p.stars - 1),
+            }))
+            showBanner(`Chaos Space (Pro): ${player.name} lost 1 Star!`, null, '#ef4444', 1550)
+            addLog(`Chaos Space (Pro): ${player.name} lost 1 Golden Star!`)
+          } else {
+            const halfLoss = Math.floor(player.coins / 2)
+            if (halfLoss > 0) adjustCoins(player.id, -halfLoss)
+            showBanner(`Chaos Space (Pro): ${player.name} lost ${halfLoss} coins!`, null, '#ef4444', 1550)
+            addLog(`Chaos Space (Pro): ${player.name} lost half their coins (-${halfLoss})!`)
+          }
+          setTimeout(() => {
+            if (mountedRef.current) advanceTurn()
+          }, 620)
+          return
+        }
+        const outcome = pickWeightedOutcome('bowser')
         setPendingSpaceEvent({
           spaceType: 'bowser',
           player,
@@ -976,7 +1117,17 @@ export default function PartyGame({
 
       advanceTurn()
     },
-    [addLog, adjustCoins, advanceTurn, board.nodeMap, boardId, showBanner, triggerFx, updatePlayerById],
+    [
+      addLog,
+      adjustCoins,
+      advanceTurn,
+      board.nodeMap,
+      boardId,
+      isProRules,
+      showBanner,
+      triggerFx,
+      updatePlayerById,
+    ],
   )
 
   const performSingleStep = useCallback(
@@ -999,11 +1150,53 @@ export default function PartyGame({
       ctx.stepsLeft = remaining
       ctx.stepIndex = stepIndex + 1
 
-      updatePlayerById(playerId, { nodeId: nextNodeId })
+      updatePlayerById(playerId, (p) => ({
+        ...p,
+        nodeId: nextNodeId,
+        stats: {
+          ...p.stats,
+          spacesMoved: (p.stats?.spacesMoved || 0) + 1,
+        },
+      }))
       stepHop(stepIndex)
       setStatusMessage(
         `${player.name} moving… (${remaining} ${remaining === 1 ? 'step' : 'steps'} left)`,
       )
+
+      // Vex Ally perk: steal 3 coins from any rival passed on the board
+      if (player.ally?.id === 'vex') {
+        const passedRivals = playersRef.current.filter(
+          (p) => p.id !== playerId && p.nodeId === nextNodeId && p.coins > 0,
+        )
+        for (const rival of passedRivals) {
+          const stolen = Math.min(3, rival.coins)
+          adjustCoins(rival.id, -stolen)
+          adjustCoins(playerId, stolen)
+          showBanner(`Vex Ally stole ${stolen} coins from ${rival.name}!`, null, '#8b5cf6', 1200)
+          addLog(`Vex Ally stole ${stolen} coins from ${rival.name} for ${player.name}!`)
+        }
+      }
+
+      // Steal-on-Pass: passing an Ally's current owner steals their Ally!
+      const allyOwnerHere = playersRef.current.find(
+        (p) => p.id !== playerId && p.nodeId === nextNodeId && p.ally,
+      )
+      if (allyOwnerHere?.ally) {
+        const stolenAlly = allyOwnerHere.ally
+        updatePlayerById(allyOwnerHere.id, { ally: null })
+        updatePlayerById(playerId, { ally: stolenAlly })
+        specialSpace()
+        triggerFx(nextNodeId, stolenAlly.color || '#38bdf8', 24, 0.2)
+        showBanner(
+          `${player.name} stole Ally ${stolenAlly.name} from ${allyOwnerHere.name}!`,
+          null,
+          stolenAlly.color || '#38bdf8',
+          1550,
+        )
+        addLog(
+          `${player.name} passed ${allyOwnerHere.name} and stole Ally ${stolenAlly.name} (${stolenAlly.turnsLeft}T left)!`,
+        )
+      }
 
       const coinHere = boardCoinsRef.current.find((c) => c.tileId === nextNodeId)
       if (coinHere) {
@@ -1046,6 +1239,30 @@ export default function PartyGame({
           setPendingPhantom({ playerId, nodeId: nextNodeId })
           setPhantomStep('menu')
           setPhase('phantom')
+          return
+        }
+
+        // Roaming Party Ally encounter -> immediate 4P Ally Showdown!
+        if (roamingAllyRef.current && nextNodeId === roamingAllyRef.current.nodeId) {
+          const encounteredAlly = roamingAllyRef.current
+          roamingAllyRef.current = null
+          setRoamingAlly(null)
+          specialSpace()
+          triggerFx(nextNodeId, encounteredAlly.color || '#38bdf8', 28, 0.22)
+          showBanner(
+            `ALLY SHOWDOWN! Battle for ${encounteredAlly.name}!`,
+            null,
+            encounteredAlly.color || '#38bdf8',
+            1550,
+          )
+          addLog(
+            `${latestPlayer?.name || 'Player'} reached Ally ${encounteredAlly.name} — Showdown Time!`,
+          )
+          setPendingAllyShowdown({
+            ally: encounteredAlly,
+            initiatorId: playerId,
+          })
+          setPhase('allyShowdown')
           return
         }
 
@@ -1214,6 +1431,12 @@ export default function PartyGame({
         const revealTimer = setTimeout(() => {
           if (!mountedRef.current) return
           setTurnOrder(null)
+          if (isProRules) {
+            setProDraftIdx(0)
+            setPhase('proDraft')
+            setStatusMessage('Pro Rules: Each player drafts 1 free starting item!')
+            return
+          }
           triggerStarReveal({
             nodeId: starNodeIdRef.current,
             isFirst: true,
@@ -1234,7 +1457,163 @@ export default function PartyGame({
         }
       })
     },
-    [addLog, beginRoundWithBanners, triggerStarReveal],
+    [addLog, beginRoundWithBanners, isProRules, triggerStarReveal],
+  )
+
+  const handleProDraftPick = useCallback(
+    (itemId) => {
+      const list = playersRef.current
+      const drafter = list[proDraftIdx]
+      if (!drafter || !SHOP_ITEMS[itemId]) return
+
+      updatePlayerById(drafter.id, (p) => ({
+        ...p,
+        items: [...p.items, itemId],
+      }))
+      itemUse()
+      addLog(`Pro Draft: ${drafter.name} picked ${SHOP_ITEMS[itemId].name}.`)
+
+      const nextIdx = proDraftIdx + 1
+      if (nextIdx < list.length) {
+        setProDraftIdx(nextIdx)
+        return
+      }
+
+      const bonusDef = getBonusStarDef(proBonusStarId)
+      showBanner(
+        `Pro Rules Bonus Star: ${bonusDef.title}!`,
+        null,
+        '#facc15',
+        2100,
+      )
+      addLog(`Pro Rules Bonus Star revealed: ${bonusDef.title}!`)
+      triggerStarReveal({
+        nodeId: starNodeIdRef.current,
+        isFirst: true,
+        onDone: () => beginRoundWithBanners(1, list[0]),
+      })
+    },
+    [
+      addLog,
+      beginRoundWithBanners,
+      proBonusStarId,
+      proDraftIdx,
+      showBanner,
+      triggerStarReveal,
+      updatePlayerById,
+    ],
+  )
+
+  // Auto-pick Pro Draft for CPUs
+  useEffect(() => {
+    if (phase !== 'proDraft') return undefined
+    const drafter = playersRef.current[proDraftIdx]
+    if (!drafter || drafter.type !== 'cpu') return undefined
+    const pick =
+      PRO_DRAFT_ITEMS[Math.floor(Math.random() * PRO_DRAFT_ITEMS.length)]
+    const t = setTimeout(() => {
+      if (mountedRef.current) handleProDraftPick(pick)
+    }, 520)
+    return () => clearTimeout(t)
+  }, [handleProDraftPick, phase, proDraftIdx])
+
+  const handleProLuckyPick = useCallback(
+    (choice) => {
+      const req = pendingProLucky
+      setPendingProLucky(null)
+      if (!req) {
+        advanceTurn()
+        return
+      }
+      const player = playersRef.current.find((p) => p.id === req.playerId)
+      if (!player) {
+        advanceTurn()
+        return
+      }
+
+      if (choice === 'coins') {
+        const gained = adjustCoins(player.id, 10, { allowBoot: true })
+        addLog(`Lucky Space (Pro): ${player.name} chose +${gained} coins!`)
+      } else {
+        awardItemOrOverflow(player.id, 'doubleDice', 'Pro Lucky Space')
+      }
+
+      setTimeout(() => {
+        if (mountedRef.current) advanceTurn()
+      }, 420)
+    },
+    [addLog, adjustCoins, advanceTurn, awardItemOrOverflow, pendingProLucky],
+  )
+
+  // Auto-pick Pro Lucky for CPUs
+  useEffect(() => {
+    if (phase !== 'proLucky' || !pendingProLucky) return undefined
+    const player = playersRef.current.find((p) => p.id === pendingProLucky.playerId)
+    if (!player || player.type !== 'cpu') return undefined
+    const choice =
+      player.items.length < MAX_ITEMS_PER_PLAYER && player.coins >= 15
+        ? 'doubleDice'
+        : 'coins'
+    const t = setTimeout(() => {
+      if (mountedRef.current) handleProLuckyPick(choice)
+    }, 650)
+    return () => clearTimeout(t)
+  }, [handleProLuckyPick, pendingProLucky, phase])
+
+  // Ally Showdown Complete -> 1st place recruits the Ally for 3 turns!
+  const handleAllyShowdownComplete = useCallback(
+    (payoutMap, podiumRows, playedGame) => {
+      const showdown = pendingAllyShowdown
+      setPendingAllyShowdown(null)
+      if (playedGame?.id) {
+        setLastMinigameId(playedGame.id)
+      }
+      const topRow = podiumRows?.[0]
+      const winnerId = topRow?.playerId || showdown?.initiatorId
+
+      setPlayers((prev) => {
+        const next = prev.map((p) => {
+          const bonus = payoutMap[p.id] || 0
+          const isWinner = p.id === winnerId
+          const newCoins = p.coins + bonus
+          return {
+            ...p,
+            coins: newCoins,
+            ally: isWinner && showdown?.ally
+              ? { ...showdown.ally, turnsLeft: ALLY_DURATION_TURNS }
+              : p.ally,
+            stats: {
+              ...p.stats,
+              maxCoins: Math.max(p.stats?.maxCoins ?? STARTING_COINS, newCoins),
+              minigameWins: (p.stats?.minigameWins || 0) + (isWinner ? 1 : 0),
+            },
+          }
+        })
+        playersRef.current = next
+        return next
+      })
+
+      const winnerName =
+        playersRef.current.find((p) => p.id === winnerId)?.name || 'Winner'
+      if (showdown?.ally) {
+        ladderClimb()
+        showBanner(
+          `${winnerName} recruited Ally ${showdown.ally.name} (${ALLY_DURATION_TURNS} turns)!`,
+          null,
+          showdown.ally.color,
+          1750,
+        )
+        addLog(
+          `Ally Showdown: ${winnerName} recruited ${showdown.ally.name} (${showdown.ally.perkShort})!`,
+        )
+      }
+
+      setPhase('moving')
+      setTimeout(() => {
+        if (mountedRef.current) continueMovementRef.current?.()
+      }, 420)
+    },
+    [addLog, pendingAllyShowdown, showBanner],
   )
 
   // Kick off each sequential Turn Order die roll cleanly
@@ -1291,10 +1670,11 @@ export default function PartyGame({
         if (turboBonus > 0) {
           updatePlayerById(player.id, { turboBoost: false })
         }
-        const finalSteps = Math.max(1, total + turboBonus)
+        const dashBonus = player.ally?.id === 'dash' ? 2 : 0
+        const finalSteps = Math.max(1, total + turboBonus + dashBonus)
 
         addLog(
-          `${player.name} rolled ${rolls.length > 1 ? `${rolls.join(' + ')} = ${total}` : total}${turboBonus ? ` (+5 Turbo = ${finalSteps}!)` : ''}.`,
+          `${player.name} rolled ${rolls.length > 1 ? `${rolls.join(' + ')} = ${total}` : total}${turboBonus ? ' (+5 Turbo)' : ''}${dashBonus ? ' (+2 Dash)' : ''}${turboBonus || dashBonus ? ` = ${finalSteps}!` : ''}.`,
         )
 
         moveCtxRef.current = {
@@ -1519,26 +1899,35 @@ export default function PartyGame({
     ],
   )
 
-  // Star Purchase Handler
+  // Star Purchase Handler (supports Buy 2 Stars when holding an Ally!)
   const handleStarDecision = useCallback(
-    (buy) => {
+    (buyCount) => {
       const prompt = pendingStarPrompt
       setPendingStarPrompt(null)
       if (!prompt) return
       const player = playersRef.current.find((p) => p.id === prompt.playerId)
       if (!player) return
       const cost = prompt.cost ?? STAR_COST
+      const count = buyCount === true ? 1 : Number(buyCount) || 0
+      const totalCost = cost * count
 
-      if (buy && player.coins >= cost) {
-        adjustCoins(player.id, -cost)
-        updatePlayerById(player.id, (p) => ({ ...p, stars: p.stars + 1 }))
+      if (count > 0 && player.coins >= totalCost) {
+        adjustCoins(player.id, -totalCost)
+        updatePlayerById(player.id, (p) => ({ ...p, stars: p.stars + count }))
         ladderClimb()
-        triggerFx(prompt.nodeId, '#f5b82e', 30, 0.25)
+        triggerFx(prompt.nodeId, '#f5b82e', 34, 0.28)
         const nextStar = board.pickNextStarNode(prompt.nodeId)
         const nextZone = board.getZoneLabel(nextStar)
-        showBanner(`★ ${player.name} got a Star!`, null, '#f5b82e', 1750)
+        showBanner(
+          count === 2
+            ? `★★ ${player.name} bought 2 STARS (Ally ×2)!`
+            : `★ ${player.name} got a Star!`,
+          null,
+          '#f5b82e',
+          1800,
+        )
         addLog(
-          `★ ${player.name} bought a Star for ${cost} coins! New Star moved to ${nextZone}.`,
+          `★ ${player.name} bought ${count} Star${count > 1 ? 's' : ''} for ${totalCost} coins! New Star moved to ${nextZone}.`,
         )
 
         triggerStarReveal({
@@ -1578,7 +1967,9 @@ export default function PartyGame({
     if (phase !== 'starPrompt' || !pendingStarPrompt) return undefined
     const player = playersRef.current.find((p) => p.id === pendingStarPrompt.playerId)
     if (!player || player.type !== 'cpu') return undefined
-    const t = setTimeout(() => handleStarDecision(true), 580)
+    const cost = pendingStarPrompt.cost ?? STAR_COST
+    const count = player.ally && player.coins >= cost * 2 ? 2 : 1
+    const t = setTimeout(() => handleStarDecision(count), 580)
     return () => clearTimeout(t)
   }, [phase, pendingStarPrompt, handleStarDecision])
 
@@ -1589,13 +1980,24 @@ export default function PartyGame({
       setPendingShop(null)
       if (!shop) return
       const player = playersRef.current.find((p) => p.id === shop.playerId)
-      if (player && player.coins >= item.price && player.items.length < MAX_ITEMS_PER_PLAYER) {
-        adjustCoins(player.id, -item.price)
+      const price = item.effectivePrice ?? item.price
+      if (player && player.coins >= price && player.items.length < MAX_ITEMS_PER_PLAYER) {
+        adjustCoins(player.id, -price)
         updatePlayerById(player.id, (p) => ({
           ...p,
           items: [...p.items, item.id],
+          stats: {
+            ...p.stats,
+            itemsBought: (p.stats?.itemsBought || 0) + 1,
+          },
         }))
-        addLog(`${player.name} bought ${item.name} (${item.price} coins).`)
+        if (isProRules) {
+          setShopStock((prev) => ({
+            ...prev,
+            [item.id]: Math.max(0, (prev[item.id] ?? 1) - 1),
+          }))
+        }
+        addLog(`${player.name} bought ${item.name} (${price} coins).`)
         showBanner(`${player.name} bought ${item.name}!`, item.id, '#2dd4bf', 1300)
       }
       setPhase('moving')
@@ -1603,7 +2005,7 @@ export default function PartyGame({
         if (mountedRef.current) continueMovementRef.current?.()
       }, 280)
     },
-    [addLog, adjustCoins, pendingShop, showBanner, updatePlayerById],
+    [addLog, adjustCoins, isProRules, pendingShop, showBanner, updatePlayerById],
   )
 
   const handleShopSkip = useCallback(() => {
@@ -1844,6 +2246,11 @@ export default function PartyGame({
         adjustCoins(player.id, result.bonusCoins)
         showBanner(result.summary || `${player.name} got +${result.bonusCoins} coins!`, null, '#f5b82e', 1450)
         addLog(result.summary || `${player.name} received +${result.bonusCoins} coins.`)
+      }
+
+      if (player.ally) {
+        adjustCoins(player.id, 5)
+        addLog(`Ally Bonus: ${player.name} earned +5 extra coins on the Item Space!`)
       }
 
       setTimeout(() => {
@@ -2108,7 +2515,10 @@ export default function PartyGame({
 
       if (roundRef.current >= maxTurns) {
         if (bonusStarsEnabled) {
-          const awards = buildBonusStarAwards(playersRef.current)
+          const selectedIds = isProRules
+            ? [proBonusStarId]
+            : pickRandomBonusStarIds(maxTurns >= 20 ? 3 : 2)
+          const awards = evaluateBonusStarAwards(playersRef.current, selectedIds)
           setBonusAwards(awards)
           setPhase('bonusStars')
           specialSpace()
@@ -2120,6 +2530,38 @@ export default function PartyGame({
       }
 
       const nextRound = roundRef.current + 1
+
+      // Spawn a roaming Party Ally on Turn 3 and every 6 turns after if none active
+      const anyoneHasAlly = playersRef.current.some((p) => Boolean(p.ally))
+      if (
+        !roamingAllyRef.current &&
+        !anyoneHasAlly &&
+        (nextRound === 3 || (nextRound > 3 && (nextRound - 3) % 6 === 0))
+      ) {
+        const ally = pickRandomAlly()
+        const openNodes = board.nodes.filter(
+          (n) =>
+            n.id !== 0 &&
+            n.id !== starNodeIdRef.current &&
+            n.type !== 'shop' &&
+            n.type !== 'phantom',
+        )
+        const spawnNode =
+          openNodes[Math.floor(Math.random() * openNodes.length)] || board.nodes[5]
+        const spawned = { ...ally, nodeId: spawnNode.id }
+        roamingAllyRef.current = spawned
+        setRoamingAlly(spawned)
+        triggerFx(spawnNode.id, ally.color, 26, 0.16)
+        showBanner(
+          `Party Ally ${ally.name} appeared at ${board.getZoneLabel(spawnNode.id)}!`,
+          null,
+          ally.color,
+          1750,
+        )
+        addLog(
+          `Party Ally ${ally.name} (${ally.perkShort}) appeared at ${board.getZoneLabel(spawnNode.id)}!`,
+        )
+      }
 
       // Update board-specific round gimmicks
       setGimmickState((prev) => {
@@ -2185,10 +2627,14 @@ export default function PartyGame({
     [
       addLog,
       beginRoundWithBanners,
+      board,
       boardId,
       bonusStarsEnabled,
+      isProRules,
       maxTurns,
+      proBonusStarId,
       showBanner,
+      triggerFx,
       triggerStandingsFlash,
     ],
   )
@@ -2454,6 +2900,7 @@ export default function PartyGame({
     homestretchTriggeredRef.current = false
     doubleSpacesRef.current = false
     duelCheckedTurnRef.current = false
+    roamingAllyRef.current = null
     setDiceSession(null)
     setCenterBanner(null)
     setTurnOrder(null)
@@ -2467,6 +2914,12 @@ export default function PartyGame({
     setPendingVsBattle(null)
     setPendingPhantom(null)
     setPhantomStep('menu')
+    setProBonusStarId(pickRandomBonusStarIds(1)[0])
+    setProDraftIdx(0)
+    setShopStock(createInitialShopStock())
+    setPendingProLucky(null)
+    setRoamingAlly(null)
+    setPendingAllyShowdown(null)
     const fresh = createInitialPlayers(playerConfigs)
     setPlayers(fresh)
     playersRef.current = fresh
@@ -2532,6 +2985,11 @@ export default function PartyGame({
         </div>
 
         <div className="topbar-right">
+          {isProRules && (
+            <span className="status-badge status-badge--pro">
+              PRO · ★ {getBonusStarDef(proBonusStarId).title}
+            </span>
+          )}
           <span className="star-loc-pill">
             <StarIcon size={13} />
             <span>
@@ -2664,6 +3122,19 @@ export default function PartyGame({
                   </div>
 
                   <div className="corner-status-pills">
+                    {p.ally && (
+                      <span
+                        className="mini-status mini-status--ally tabular"
+                        style={{
+                          backgroundColor: p.ally.accent || '#e0f2fe',
+                          borderColor: p.ally.color || '#0ea5e9',
+                          color: '#0f172a',
+                        }}
+                        title={`${p.ally.name}: ${p.ally.perkShort}`}
+                      >
+                        {p.ally.name} {p.ally.turnsLeft}T
+                      </span>
+                    )}
                     {p.turboBoost && (
                       <span className="mini-status mini-status--turbo">+5</span>
                     )}
@@ -2698,6 +3169,7 @@ export default function PartyGame({
               activePlayerId={activePlayer?.id}
               starNodeId={starNodeId}
               starDropTrigger={starDropTrigger}
+              roamingAlly={roamingAlly}
               gimmickState={gimmickState}
               cameraMode={activeCameraMode}
               theme={theme}
@@ -3212,55 +3684,204 @@ export default function PartyGame({
         </div>
       )}
 
-      {/* Star Pedestal Prompt */}
-      {phase === 'starPrompt' && pendingStarPrompt && (
-        <div className="modal-backdrop">
-          <div className="modal-card modal-card--compact star-prompt-card">
-            <div className="star-prompt-icon">
-              <StarIcon size={40} />
-            </div>
-            <h3 className="modal-title">Star Pedestal!</h3>
-            <p className="modal-desc">
-              Trade <strong>{pendingStarPrompt.cost ?? STAR_COST} coins</strong> for a Golden Star?
-            </p>
-            {activePlayer?.type === 'human' ? (
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => handleStarDecision(true)}
-                >
-                  <StarIcon size={16} />
-                  <span>Buy Star ({pendingStarPrompt.cost ?? STAR_COST})</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => handleStarDecision(false)}
-                >
-                  Skip
-                </button>
+      {/* Pro Rules Starting Item Draft */}
+      {phase === 'proDraft' && (() => {
+        const drafter = players[proDraftIdx]
+        if (!drafter) return null
+        return (
+          <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Pro Rules Starting Item Draft">
+            <div className="modal-card modal-card--pro-draft">
+              <div className="modal-header">
+                <span className="modal-badge modal-badge--pro">
+                  <StarIcon size={14} />
+                  <span>Pro Rules · Starting Draft</span>
+                </span>
+                <span className="modal-player-tag">
+                  <span
+                    className="player-dot"
+                    style={{ backgroundColor: drafter.color }}
+                  />
+                  <span>{drafter.name}</span>
+                </span>
               </div>
-            ) : (
-              <p className="modal-hint">CPU is claiming the Star…</p>
-            )}
+              <h3 className="modal-title">Pick 1 Free Starting Item</h3>
+              <p className="modal-desc">
+                {drafter.type === 'cpu'
+                  ? `${drafter.name} is selecting a starting item…`
+                  : `Bonus Star for this match: ${getBonusStarDef(proBonusStarId).title}`}
+              </p>
+              <div className="item-bag-list">
+                {PRO_DRAFT_ITEMS.map((itemId) => {
+                  const item = SHOP_ITEMS[itemId]
+                  if (!item) return null
+                  return (
+                    <button
+                      key={itemId}
+                      type="button"
+                      className="item-bag-row"
+                      disabled={drafter.type === 'cpu'}
+                      onClick={() => handleProDraftPick(itemId)}
+                    >
+                      <span className="shop-item-pedestal">
+                        <ItemIcon itemId={itemId} size={18} />
+                      </span>
+                      <div className="item-bag-info">
+                        <div className="item-bag-name">
+                          <span>{item.name}</span>
+                          <span className="item-bag-qty">FREE</span>
+                        </div>
+                        <p className="item-bag-desc">{item.description}</p>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
+
+      {/* Pro Rules Deterministic Lucky Space Choice */}
+      {phase === 'proLucky' && pendingProLucky && (() => {
+        const player = players.find((p) => p.id === pendingProLucky.playerId)
+        if (!player) return null
+        const bagFull = player.items.length >= MAX_ITEMS_PER_PLAYER
+        return (
+          <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Pro Lucky Space">
+            <div className="modal-card modal-card--compact">
+              <div className="modal-header">
+                <span className="modal-badge modal-badge--lucky">
+                  <StarIcon size={14} />
+                  <span>Pro Lucky Space</span>
+                </span>
+                <span className="modal-player-tag">
+                  <span
+                    className="player-dot"
+                    style={{ backgroundColor: player.color }}
+                  />
+                  <span>{player.name}</span>
+                </span>
+              </div>
+              <h3 className="modal-title">Choose Your Lucky Reward</h3>
+              <p className="modal-desc">
+                {player.type === 'cpu'
+                  ? `${player.name} is choosing a reward…`
+                  : 'Pro Rules gives you full control:'}
+              </p>
+              {player.type === 'human' && (
+                <div className="phantom-option-list">
+                  <button
+                    type="button"
+                    className="homestretch-twist-btn"
+                    onClick={() => handleProLuckyPick('coins')}
+                  >
+                    <div className="homestretch-twist-head">
+                      <strong>+10 Bonus Coins</strong>
+                      <span className="homestretch-twist-pill">+10🪙</span>
+                    </div>
+                    <p>Immediately add 10 coins to your wallet.</p>
+                  </button>
+                  <button
+                    type="button"
+                    className="homestretch-twist-btn"
+                    onClick={() => handleProLuckyPick('doubleDice')}
+                  >
+                    <div className="homestretch-twist-head">
+                      <strong>{bagFull ? '+6 Coins (Bag Full)' : 'Free Double Dice'}</strong>
+                      <span className="homestretch-twist-pill">
+                        {bagFull ? '+6🪙' : 'ITEM'}
+                      </span>
+                    </div>
+                    <p>
+                      {bagFull
+                        ? 'Your bag is 3/3 — take +6 coins instead.'
+                        : 'Add a free Double Dice to your item bag.'}
+                    </p>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      })()}
+
+      {/* Star Pedestal Prompt */}
+      {phase === 'starPrompt' && pendingStarPrompt && (() => {
+        const buyer = players.find((p) => p.id === pendingStarPrompt.playerId)
+        const cost = pendingStarPrompt.cost ?? STAR_COST
+        const canBuyTwo = Boolean(buyer?.ally && (buyer?.coins ?? 0) >= cost * 2)
+        return (
+          <div className="modal-backdrop">
+            <div className="modal-card modal-card--compact star-prompt-card">
+              <div className="star-prompt-icon">
+                <StarIcon size={40} />
+              </div>
+              <h3 className="modal-title">Star Pedestal!</h3>
+              <p className="modal-desc">
+                Trade <strong>{cost} coins</strong> for a Golden Star?
+                {canBuyTwo && (
+                  <>
+                    <br />
+                    <strong>Ally Bonus:</strong> You can buy <strong>2 Stars</strong> for{' '}
+                    <strong>{cost * 2} coins</strong>!
+                  </>
+                )}
+              </p>
+              {buyer?.type === 'human' ? (
+                <div className="modal-actions modal-actions--stack">
+                  {canBuyTwo && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => handleStarDecision(2)}
+                    >
+                      <StarIcon size={16} />
+                      <span>Buy 2 Stars! ({cost * 2}🪙 · Ally ×2)</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => handleStarDecision(1)}
+                  >
+                    <StarIcon size={16} />
+                    <span>Buy 1 Star ({cost}🪙)</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => handleStarDecision(0)}
+                  >
+                    Skip
+                  </button>
+                </div>
+              ) : (
+                <p className="modal-hint">CPU is claiming the Star…</p>
+              )}
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Item Shop */}
-      {phase === 'shop' && pendingShop && (
-        <ShopModal
-          mode="party"
-          player={players.find((p) => p.id === pendingShop.playerId)}
-          allPlayers={players}
-          items={partyShopItems}
-          tileNumber={pendingShop.nodeId}
-          isHomestretch={isHomestretch}
-          onBuy={handleShopBuy}
-          onSkip={handleShopSkip}
-        />
-      )}
+      {phase === 'shop' && pendingShop && (() => {
+        const shopPlayer = players.find((p) => p.id === pendingShop.playerId)
+        return (
+          <ShopModal
+            mode="party"
+            player={shopPlayer}
+            allPlayers={players}
+            items={partyShopItems}
+            tileNumber={pendingShop.nodeId}
+            isHomestretch={isHomestretch}
+            ruleset={ruleset}
+            shopStock={shopStock}
+            discountRate={shopPlayer?.ally?.id === 'penny' ? 0.5 : 0}
+            onBuy={handleShopBuy}
+            onSkip={handleShopSkip}
+          />
+        )
+      })()}
 
       {/* Homestretch — Last 5 Turns Event */}
       {phase === 'homestretch' && homestretchModal && (
@@ -3319,12 +3940,29 @@ export default function PartyGame({
         </div>
       )}
 
-      {/* Homestretch Same-Space Coin Duel */}
+      {/* Homestretch / Pro Star Coin Duel */}
       {phase === 'duel' && pendingDuel && (
         <DuelModal
           attacker={players.find((p) => p.id === pendingDuel.attackerId)}
           defender={players.find((p) => p.id === pendingDuel.defenderId)}
+          ruleset={ruleset}
           onComplete={handleDuelComplete}
+        />
+      )}
+
+      {/* Party Ally 4P Showdown */}
+      {phase === 'allyShowdown' && pendingAllyShowdown && (
+        <MinigameHost
+          round={round}
+          players={players}
+          mode="party"
+          pack={minigamePack}
+          ruleset={ruleset}
+          matchup={{ category: 'ffa', label: `ALLY SHOWDOWN · ${pendingAllyShowdown.ally.name.toUpperCase()}` }}
+          allyAdvantagePlayerId={pendingAllyShowdown.initiatorId}
+          allyName={pendingAllyShowdown.ally.name}
+          lastMinigameId={lastMinigameId}
+          onComplete={handleAllyShowdownComplete}
         />
       )}
 
@@ -3485,6 +4123,7 @@ export default function PartyGame({
           players={players}
           mode="party"
           pack={minigamePack}
+          ruleset={ruleset}
           matchup={{ category: 'ffa', label: `VS BATTLE · ${pendingVsBattle.potCoins}🪙 POT` }}
           lastMinigameId={lastMinigameId}
           potCoins={pendingVsBattle.potCoins}
@@ -3507,6 +4146,7 @@ export default function PartyGame({
           players={players}
           mode="party"
           pack={minigamePack}
+          ruleset={ruleset}
           matchup={activeMatchup}
           lastMinigameId={lastMinigameId}
           onComplete={handleMinigameComplete}

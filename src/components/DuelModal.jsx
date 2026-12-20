@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { coinGain, coinLose, diceTick, specialSpace } from '../engine/sound'
-import { CoinIcon, DuelIcon, TrophyIcon } from './Icons'
+import { CoinIcon, DuelIcon, StarIcon, TrophyIcon } from './Icons'
 
 function getCpuReactionMs(difficulty = 'normal') {
   if (difficulty === 'hard') return 225 + Math.random() * 110
@@ -8,27 +8,44 @@ function getCpuReactionMs(difficulty = 'normal') {
   return 285 + Math.random() * 150
 }
 
-export default function DuelModal({ attacker, defender, onComplete }) {
+export default function DuelModal({
+  attacker,
+  defender,
+  ruleset = 'party',
+  onComplete,
+}) {
   const maxWager = Math.max(1, Math.min(attacker?.coins || 0, defender?.coins || 0))
   const halfWager = Math.max(1, Math.floor(maxWager / 2))
+  const canStarDuel =
+    ruleset === 'pro' &&
+    (attacker?.stars || 0) >= 1 &&
+    (defender?.stars || 0) >= 1
 
   const wagerOptions = useMemo(() => {
     const list = []
-    if (maxWager >= 5) list.push({ label: '5 Coins', amount: 5 })
-    if (maxWager >= 10) list.push({ label: '10 Coins', amount: 10 })
-    if (!list.some((o) => o.amount === halfWager)) {
-      list.push({ label: `Half (${halfWager})`, amount: halfWager })
+    if (canStarDuel) {
+      list.push({ label: '1 Star ★', amount: 1, wagerType: 'star' })
+    }
+    if (maxWager >= 5) list.push({ label: '5 Coins', amount: 5, wagerType: 'coins' })
+    if (maxWager >= 10) list.push({ label: '10 Coins', amount: 10, wagerType: 'coins' })
+    if (!list.some((o) => o.wagerType === 'coins' && o.amount === halfWager)) {
+      list.push({ label: `Half (${halfWager})`, amount: halfWager, wagerType: 'coins' })
     } else if (maxWager >= 12) {
-      list.push({ label: `Half (${halfWager})`, amount: halfWager })
+      list.push({ label: `Half (${halfWager})`, amount: halfWager, wagerType: 'coins' })
     }
     if (list.length === 0) {
-      list.push({ label: `${maxWager} Coin${maxWager === 1 ? '' : 's'}`, amount: maxWager })
+      list.push({
+        label: `${maxWager} Coin${maxWager === 1 ? '' : 's'}`,
+        amount: maxWager,
+        wagerType: 'coins',
+      })
     }
     return list
-  }, [halfWager, maxWager])
+  }, [canStarDuel, halfWager, maxWager])
 
   const [step, setStep] = useState('wager') // 'wager' | 'waiting' | 'go' | 'result'
   const [wager, setWager] = useState(wagerOptions[0]?.amount || 1)
+  const [wagerType, setWagerType] = useState(wagerOptions[0]?.wagerType || 'coins')
   const [winner, setWinner] = useState(null)
   const [loser, setLoser] = useState(null)
   const [resultNote, setResultNote] = useState('')
@@ -61,9 +78,11 @@ export default function DuelModal({ attacker, defender, onComplete }) {
   )
 
   const beginShowdown = useCallback(
-    (chosenAmount) => {
-      const safeWager = Math.max(1, Math.min(maxWager, chosenAmount))
+    (chosenAmount, chosenType = 'coins') => {
+      const safeWager =
+        chosenType === 'star' ? 1 : Math.max(1, Math.min(maxWager, chosenAmount))
       setWager(safeWager)
+      setWagerType(chosenType)
       resolvedRef.current = false
       setStep('waiting')
       specialSpace()
@@ -118,7 +137,7 @@ export default function DuelModal({ attacker, defender, onComplete }) {
         ? wagerOptions[wagerOptions.length - 1]
         : wagerOptions[Math.floor(Math.random() * wagerOptions.length)]
     const t = setTimeout(() => {
-      beginShowdown(pick?.amount || 1)
+      beginShowdown(pick?.amount || 1, pick?.wagerType || 'coins')
     }, 680)
     timersRef.current.push(t)
     return () => clearTimeout(t)
@@ -129,13 +148,13 @@ export default function DuelModal({ attacker, defender, onComplete }) {
     if (step !== 'result') return undefined
     if (attacker?.type === 'cpu' && defender?.type === 'cpu') {
       const t = setTimeout(() => {
-        onComplete({ winner, loser, wager })
+        onComplete({ winner, loser, wager, wagerType })
       }, 1350)
       timersRef.current.push(t)
       return () => clearTimeout(t)
     }
     return undefined
-  }, [attacker?.type, defender?.type, loser, onComplete, step, wager, winner])
+  }, [attacker?.type, defender?.type, loser, onComplete, step, wager, wagerType, winner])
 
   const handlePlayerStrike = useCallback(
     (striker) => {
@@ -195,8 +214,20 @@ export default function DuelModal({ attacker, defender, onComplete }) {
             <span>Homestretch Duel!</span>
           </span>
           <span className="coin-pill tabular">
-            <CoinIcon size={13} />
-            <span>{step === 'wager' ? `Max ${maxWager}` : `${wager} Pot`}</span>
+            {wagerType === 'star' && step !== 'wager' ? (
+              <StarIcon size={13} />
+            ) : (
+              <CoinIcon size={13} />
+            )}
+            <span>
+              {step === 'wager'
+                ? canStarDuel
+                  ? `Star or ${maxWager}🪙`
+                  : `Max ${maxWager}`
+                : wagerType === 'star'
+                  ? '1 Star Pot'
+                  : `${wager} Pot`}
+            </span>
           </span>
         </div>
 
@@ -228,10 +259,14 @@ export default function DuelModal({ attacker, defender, onComplete }) {
                   <button
                     key={opt.label}
                     type="button"
-                    className="btn btn-primary duel-wager-btn tabular"
-                    onClick={() => beginShowdown(opt.amount)}
+                    className={`btn btn-primary duel-wager-btn tabular ${opt.wagerType === 'star' ? 'duel-wager-btn--star' : ''}`}
+                    onClick={() => beginShowdown(opt.amount, opt.wagerType)}
                   >
-                    <CoinIcon size={15} />
+                    {opt.wagerType === 'star' ? (
+                      <StarIcon size={15} />
+                    ) : (
+                      <CoinIcon size={15} />
+                    )}
                     <span>{opt.label}</span>
                   </button>
                 ))}
@@ -297,14 +332,17 @@ export default function DuelModal({ attacker, defender, onComplete }) {
               <p className="modal-desc">{resultNote}</p>
               <div className="duel-payout-pill tabular">
                 <span className="player-dot" style={{ backgroundColor: winner.color }} />
-                <strong>{winner.name}</strong> takes <strong>+{wager} coins</strong> from{' '}
-                <strong>{loser.name}</strong>!
+                <strong>{winner.name}</strong> takes{' '}
+                <strong>
+                  {wagerType === 'star' ? '+1 Golden Star' : `+${wager} coins`}
+                </strong>{' '}
+                from <strong>{loser.name}</strong>!
               </div>
             </div>
             <button
               type="button"
               className="btn btn-primary btn-full"
-              onClick={() => onComplete({ winner, loser, wager })}
+              onClick={() => onComplete({ winner, loser, wager, wagerType })}
             >
               Continue
             </button>

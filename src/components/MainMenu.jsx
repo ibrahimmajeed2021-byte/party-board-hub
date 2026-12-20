@@ -13,7 +13,7 @@ const PARTY_BOARDS = [
   { id: 'gildedExpress', name: 'Gilded Express', playable: true },
 ]
 
-const PARTY_TURN_OPTIONS = [10, 15, 20, 25, 30, 50, 100]
+const PARTY_TURN_OPTIONS = [10, 12, 15, 20, 25, 30, 50, 100]
 
 const PARTY_PACK_OPTIONS = [
   { id: 'all', label: 'All' },
@@ -50,6 +50,9 @@ export default function MainMenu({
   )
   const [partyBoard, setPartyBoard] = useState(
     initialPartyOptions?.board || 'skylineSpire',
+  )
+  const [partyRuleset, setPartyRuleset] = useState(
+    initialPartyOptions?.ruleset || 'party',
   )
   const [partyTurns, setPartyTurns] = useState(
     initialPartyOptions?.maxTurns || 15,
@@ -117,6 +120,16 @@ export default function MainMenu({
     saveTheme(themeId)
   }
 
+  function handleSelectRuleset(nextRule) {
+    setPartyRuleset(nextRule)
+    if (nextRule === 'pro') {
+      setPartyTurns(12)
+      setPartyBonusStars(true)
+    } else if (partyTurns === 12) {
+      setPartyTurns(15)
+    }
+  }
+
   function handleStart() {
     const sanitized = activePlayers.map((p, idx) => ({
       ...p,
@@ -126,9 +139,10 @@ export default function MainMenu({
     }))
     onStartGame(selectedMode, sanitized, selectedTheme, {
       board: partyBoard,
+      ruleset: partyRuleset,
       maxTurns: partyTurns,
       minigamePack: partyPack,
-      bonusStars: partyBonusStars,
+      bonusStars: partyRuleset === 'pro' ? true : partyBonusStars,
     })
   }
 
@@ -219,6 +233,31 @@ export default function MainMenu({
           {selectedMode === 'party' && (
             <div className="party-setup-box">
               <div className="party-setup-group">
+                <div className="theme-picker-label">Ruleset</div>
+                <div className="party-pill-row" role="group" aria-label="Party ruleset">
+                  <button
+                    type="button"
+                    className={`party-opt-pill ${partyRuleset === 'party' ? 'is-selected' : ''}`}
+                    onClick={() => handleSelectRuleset('party')}
+                  >
+                    Party Rules
+                  </button>
+                  <button
+                    type="button"
+                    className={`party-opt-pill party-opt-pill--pro ${partyRuleset === 'pro' ? 'is-selected' : ''}`}
+                    onClick={() => handleSelectRuleset('pro')}
+                  >
+                    Pro Rules
+                  </button>
+                </div>
+                {partyRuleset === 'pro' && (
+                  <p className="pro-rules-note">
+                    Skill-first rules: starting item pick, fixed space outcomes, 3-game voting &amp; Star Duels.
+                  </p>
+                )}
+              </div>
+
+              <div className="party-setup-group">
                 <div className="theme-picker-label">Board</div>
                 <div className="party-pill-row" role="group" aria-label="Party board">
                   {PARTY_BOARDS.map((b) => (
@@ -271,22 +310,30 @@ export default function MainMenu({
 
                 <div className="party-setup-group">
                   <div className="theme-picker-label">Bonus Stars</div>
-                  <div className="party-pill-row" role="group" aria-label="Bonus stars">
-                    <button
-                      type="button"
-                      className={`party-opt-pill party-opt-pill--sm ${partyBonusStars ? 'is-selected' : ''}`}
-                      onClick={() => setPartyBonusStars(true)}
-                    >
-                      On
-                    </button>
-                    <button
-                      type="button"
-                      className={`party-opt-pill party-opt-pill--sm ${!partyBonusStars ? 'is-selected' : ''}`}
-                      onClick={() => setPartyBonusStars(false)}
-                    >
-                      Off
-                    </button>
-                  </div>
+                  {partyRuleset === 'pro' ? (
+                    <div className="party-pill-row">
+                      <span className="party-opt-pill party-opt-pill--sm is-selected">
+                        1 Revealed
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="party-pill-row" role="group" aria-label="Bonus stars">
+                      <button
+                        type="button"
+                        className={`party-opt-pill party-opt-pill--sm ${partyBonusStars ? 'is-selected' : ''}`}
+                        onClick={() => setPartyBonusStars(true)}
+                      >
+                        On
+                      </button>
+                      <button
+                        type="button"
+                        className={`party-opt-pill party-opt-pill--sm ${!partyBonusStars ? 'is-selected' : ''}`}
+                        onClick={() => setPartyBonusStars(false)}
+                      >
+                        Off
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -427,7 +474,7 @@ export default function MainMenu({
           <DiceIcon size={18} />
           <span>
             {selectedMode === 'party'
-              ? `Start Party Mode (${partyTurns} Turns)`
+              ? `Start ${partyRuleset === 'pro' ? 'Pro' : 'Party'} Mode (${partyTurns} Turns)`
               : selectedMode === 'ludo'
                 ? 'Start Ludo Party'
                 : 'Start Snakes & Ladders'}

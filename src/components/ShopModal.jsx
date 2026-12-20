@@ -39,6 +39,9 @@ export default function ShopModal({
   items,
   tileNumber,
   isHomestretch = false,
+  ruleset = 'party',
+  shopStock = null,
+  discountRate = 0,
   onBuy,
   onSkip,
 }) {
@@ -47,8 +50,19 @@ export default function ShopModal({
   const committedRef = useRef(false)
 
   const visibleItems = useMemo(
-    () => (items || []).filter((item) => !item.homestretchOnly || isHomestretch),
-    [items, isHomestretch],
+    () =>
+      (items || [])
+        .filter((item) => !item.homestretchOnly || isHomestretch)
+        .map((item) => ({
+          ...item,
+          effectivePrice:
+            discountRate > 0
+              ? Math.max(1, Math.floor(item.price * (1 - discountRate)))
+              : item.price,
+          remainingStock:
+            ruleset === 'pro' && shopStock ? (shopStock[item.id] ?? 0) : null,
+        })),
+    [items, isHomestretch, discountRate, ruleset, shopStock],
   )
 
   const ownedCounts = useMemo(() => {
@@ -78,11 +92,18 @@ export default function ShopModal({
   useEffect(() => {
     if (!player || player.type !== 'cpu') return undefined
 
-    const chosen = isBagFull
+    const buyableForCpu = visibleItems
+      .filter((i) => i.remainingStock === null || i.remainingStock > 0)
+      .map((i) => ({ ...i, price: i.effectivePrice }))
+
+    const chosenRaw = isBagFull
       ? null
       : mode === 'ludo'
-        ? chooseLudoCpuShopPurchase(player, allPlayers, visibleItems, player.difficulty)
-        : chooseCpuShopPurchase(player, allPlayers, visibleItems, player.difficulty)
+        ? chooseLudoCpuShopPurchase(player, allPlayers, buyableForCpu, player.difficulty)
+        : chooseCpuShopPurchase(player, allPlayers, buyableForCpu, player.difficulty)
+    const chosen = chosenRaw
+      ? visibleItems.find((i) => i.id === chosenRaw.id) || chosenRaw
+      : null
 
     const previewTimer = setTimeout(() => {
       setCpuChoice(chosen ? { type: 'buy', item: chosen } : { type: 'skip' })
@@ -108,7 +129,7 @@ export default function ShopModal({
   const isCpu = player.type === 'cpu'
   const purchasingItem = visibleItems.find((i) => i.id === purchasingId)
   const displayCoins = purchasingItem
-    ? Math.max(0, player.coins - purchasingItem.price)
+    ? Math.max(0, player.coins - purchasingItem.effectivePrice)
     : player.coins
 
   return (
@@ -125,6 +146,11 @@ export default function ShopModal({
               <ShopIcon size={14} />
               <span>Item Counter · Tile {tileNumber}</span>
             </span>
+            {discountRate > 0 && (
+              <span className="shop-discount-pill">
+                PENNY ALLY · {Math.round(discountRate * 100)}% OFF!
+              </span>
+            )}
             <span className="shop-merchant-line">
               {isBagFull
                 ? `Bag Full (${bagCount}/${MAX_ITEMS_PER_PLAYER}) — use an item first`
@@ -157,7 +183,10 @@ export default function ShopModal({
 
         <div className="shop-grid">
           {visibleItems.map((item) => {
-            const affordable = !isBagFull && player.coins >= item.price
+            const outOfStock =
+              item.remainingStock !== null && item.remainingStock <= 0
+            const affordable =
+              !isBagFull && !outOfStock && player.coins >= item.effectivePrice
             const owned = ownedCounts[item.id] || 0
             const isHighlighted = cpuChoice?.item?.id === item.id
             const isFlashing = purchasingId === item.id
@@ -186,6 +215,13 @@ export default function ShopModal({
                     {item.homestretchOnly && (
                       <span className="shop-homestretch-badge">LAST 5 TURNS</span>
                     )}
+                    {item.remainingStock !== null && (
+                      <span
+                        className={`shop-stock-badge tabular ${outOfStock ? 'is-out' : ''}`}
+                      >
+                        {outOfStock ? 'OUT' : `${item.remainingStock} left`}
+                      </span>
+                    )}
                     {owned > 0 && (
                       <span className="shop-owned-badge tabular">
                         ×{owned}
@@ -193,7 +229,7 @@ export default function ShopModal({
                     )}
                     <span className="shop-item-price">
                       <CoinIcon size={13} />
-                      <span className="tabular">{item.price}</span>
+                      <span className="tabular">{item.effectivePrice}</span>
                     </span>
                   </div>
                 </div>

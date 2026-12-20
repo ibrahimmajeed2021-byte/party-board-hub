@@ -61,13 +61,18 @@ export default function MinigameHost({
   matchup = null,
   lastMinigameId = null,
   potCoins = null,
+  ruleset = 'party',
+  allyAdvantagePlayerId = null,
+  allyName = null,
   onComplete,
 }) {
-  const [stage, setStage] = useState('splash') // splash | roulette | intro | playing | podium
+  const [stage, setStage] = useState('splash') // splash | roulette | vote | intro | playing | podium
   const [wheelPhase, setWheelPhase] = useState('spinning') // spinning | decelerating | locked
   const [pointerTick, setPointerTick] = useState(false)
   const [selectedGame, setSelectedGame] = useState(minigame)
   const [podium, setPodium] = useState([])
+  const [votesByPlayer, setVotesByPlayer] = useState({})
+  const [voteLockedGameId, setVoteLockedGameId] = useState(null)
 
   const allCpu = useMemo(
     () => players.every((p) => p.type === 'cpu'),
@@ -77,7 +82,7 @@ export default function MinigameHost({
   const wheelGames = useMemo(() => {
     const pool = getMinigamePool({
       mode,
-      category: potCoins ? 'ffa' : matchup?.category || 'ffa',
+      category: potCoins || allyName ? 'ffa' : matchup?.category || 'ffa',
       pack,
       excludeId: lastMinigameId,
     })
@@ -86,7 +91,17 @@ export default function MinigameHost({
       shuffled[0] = minigame
     }
     return shuffled
-  }, [mode, potCoins, matchup?.category, pack, lastMinigameId, minigame])
+  }, [mode, potCoins, allyName, matchup?.category, pack, lastMinigameId, minigame])
+
+  const voteGames = useMemo(() => wheelGames.slice(0, 3), [wheelGames])
+  const humanPlayers = useMemo(
+    () => players.filter((p) => p.type === 'human'),
+    [players],
+  )
+  const nextHumanVoter = useMemo(
+    () => humanPlayers.find((p) => !votesByPlayer[p.id]) || null,
+    [humanPlayers, votesByPlayer],
+  )
 
   const slices = useMemo(() => buildWheelSlices(wheelGames), [wheelGames])
 
@@ -101,9 +116,53 @@ export default function MinigameHost({
   useEffect(() => {
     if (stage !== 'splash') return undefined
     specialSpace()
-    const t = setTimeout(() => setStage('roulette'), 1050)
+    const t = setTimeout(
+      () => setStage(ruleset === 'pro' ? 'vote' : 'roulette'),
+      1050,
+    )
     return () => clearTimeout(t)
-  }, [stage])
+  }, [stage, ruleset])
+
+  // Pro Rules 3-Game Vote: auto-cast CPU votes & resolve once all humans vote
+  useEffect(() => {
+    if (stage !== 'vote' || voteLockedGameId || voteGames.length === 0) {
+      return undefined
+    }
+    if (nextHumanVoter) return undefined
+
+    const finalVotes = { ...votesByPlayer }
+    for (const p of players) {
+      if (!finalVotes[p.id]) {
+        const pick = voteGames[Math.floor(Math.random() * voteGames.length)]
+        finalVotes[p.id] = pick.id
+      }
+    }
+
+    const counts = new Map()
+    for (const g of voteGames) counts.set(g.id, 0)
+    for (const gid of Object.values(finalVotes)) {
+      counts.set(gid, (counts.get(gid) || 0) + 1)
+    }
+    const maxVotes = Math.max(...Array.from(counts.values()))
+    const topGames = voteGames.filter((g) => (counts.get(g.id) || 0) === maxVotes)
+    const winnerGame = topGames[Math.floor(Math.random() * topGames.length)]
+
+    const lockTimer = setTimeout(() => {
+      setVotesByPlayer(finalVotes)
+      setVoteLockedGameId(winnerGame.id)
+      setSelectedGame(winnerGame)
+      diceLand()
+    }, 320)
+
+    const introTimer = setTimeout(() => {
+      setStage('intro')
+    }, 1150)
+
+    return () => {
+      clearTimeout(lockTimer)
+      clearTimeout(introTimer)
+    }
+  }, [stage, voteLockedGameId, voteGames, nextHumanVoter, votesByPlayer, players])
 
   // Stage 2: Smooth RAF Minigame Roulette Wheel
   useEffect(() => {
@@ -256,10 +315,27 @@ export default function MinigameHost({
 
   const handleFinish = useCallback(
     (rankedResults) => {
+      let orderedResults = rankedResults
+      if (allyAdvantagePlayerId) {
+        // Apply initiator head-start (+15% score bonus / tiebreaker edge)
+        const withBonus = rankedResults.map((entry, idx) => {
+          const isAdv = entry.playerId === allyAdvantagePlayerId
+          const baseScore =
+            typeof entry.score === 'number'
+              ? entry.score
+              : (rankedResults.length - idx) * 10
+          return {
+            ...entry,
+            _effScore: isAdv ? baseScore * 1.15 + 0.5 : baseScore,
+          }
+        })
+        orderedResults = [...withBonus].sort((a, b) => b._effScore - a._effScore)
+      }
+
       if (potCoins && potCoins > 0) {
         // VS Space pot split: 1st = 70%, 2nd = 20%, 3rd = 10%, 4th = 0%
         const shares = [0.7, 0.2, 0.1, 0]
-        const awarded = rankedResults.map((entry, idx) => ({
+        const awarded = orderedResults.map((entry, idx) => ({
           ...entry,
           rank: idx + 1,
           coins: Math.round(potCoins * (shares[idx] ?? 0)),
@@ -270,8 +346,9 @@ export default function MinigameHost({
         return
       }
 
-      const isTeamMode = activeCategory === '2v2' || activeCategory === '1v3'
-      const awarded = rankedResults.map((entry, idx) => {
+      const isTeamMode =
+        !allyName && (activeCategory === '2v2' || activeCategory === '1v3')
+      const awarded = orderedResults.map((entry, idx) => {
         if (isTeamMode && typeof entry.teamWin === 'boolean') {
           return {
             ...entry,
@@ -289,7 +366,7 @@ export default function MinigameHost({
       setStage('podium')
       coinGain()
     },
-    [activeCategory, potCoins],
+    [activeCategory, allyAdvantagePlayerId, allyName, potCoins],
   )
 
   const handleContinue = useCallback(() => {
@@ -316,10 +393,15 @@ export default function MinigameHost({
   const fourth = podium[3]
   const podiumOrder = [second, first, third].filter(Boolean)
 
-  const matchupLabel = potCoins
-    ? `VS BATTLE · POT ${potCoins} COINS`
-    : matchup?.label ||
-      (players.length === 4 ? '4P VS' : `${players.length}P VS`)
+  const matchupLabel = allyName
+    ? `ALLY SHOWDOWN · ${allyName.toUpperCase()}`
+    : potCoins
+      ? `VS BATTLE · POT ${potCoins} COINS`
+      : matchup?.label ||
+        (players.length === 4 ? '4P VS' : `${players.length}P VS`)
+  const allyAdvantagePlayer = allyAdvantagePlayerId
+    ? players.find((p) => p.id === allyAdvantagePlayerId)
+    : null
 
   return (
     <div
@@ -351,9 +433,72 @@ export default function MinigameHost({
               <span>Round {round} · {matchupLabel}</span>
             </span>
             <span className="mg-name-pill">
-              {stage === 'roulette' ? 'Selecting...' : activeGame.name}
+              {stage === 'roulette'
+                ? 'Selecting...'
+                : stage === 'vote'
+                  ? '3-Game Vote'
+                  : activeGame.name}
             </span>
           </div>
+
+          {allyAdvantagePlayer && stage !== 'podium' && (
+            <div className="ally-advantage-pill">
+              <span
+                className="player-dot"
+                style={{ backgroundColor: allyAdvantagePlayer.color }}
+              />
+              <span>
+                Showdown Head-Start (+15%): <strong>{allyAdvantagePlayer.name}</strong>
+              </span>
+            </div>
+          )}
+
+          {stage === 'vote' && (
+            <div className="pro-vote-panel">
+              <p className="pro-vote-prompt">
+                {voteLockedGameId
+                  ? `Selected: ${selectedGame?.name}!`
+                  : nextHumanVoter
+                    ? `${nextHumanVoter.name}, vote for the minigame:`
+                    : 'Tallying CPU votes…'}
+              </p>
+              <div className="pro-vote-grid">
+                {voteGames.map((g) => {
+                  const voters = players.filter((p) => votesByPlayer[p.id] === g.id)
+                  const isChosen = voteLockedGameId === g.id
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      className={`pro-vote-card ${isChosen ? 'is-winner' : ''}`}
+                      disabled={!nextHumanVoter || Boolean(voteLockedGameId)}
+                      onClick={() => {
+                        if (!nextHumanVoter) return
+                        diceTick(2)
+                        setVotesByPlayer((prev) => ({
+                          ...prev,
+                          [nextHumanVoter.id]: g.id,
+                        }))
+                      }}
+                    >
+                      <strong>{g.name}</strong>
+                      <span>{g.description}</span>
+                      <div className="pro-vote-dots">
+                        {voters.map((v) => (
+                          <span
+                            key={v.id}
+                            className="player-dot"
+                            title={v.name}
+                            style={{ backgroundColor: v.color }}
+                          />
+                        ))}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Team matchup strip for 2v2 / 1v3 in Party Mode */}
           {matchup?.teams && stage !== 'playing' && (

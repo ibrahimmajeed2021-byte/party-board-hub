@@ -173,6 +173,29 @@ function createPartyPawnMesh(variant, hexColor) {
   activeRing.visible = false
   group.add(activeRing)
 
+  // Miniature hovering Ally companion orb (shown when player owns a Party Ally)
+  const allyOrbGroup = new THREE.Group()
+  const allyOrbCore = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 12, 10),
+    new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.65,
+      roughness: 0.2,
+    }),
+  )
+  allyOrbCore.name = 'allyOrbCore'
+  const allyOrbRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.2, 0.022, 8, 18),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+  )
+  allyOrbRing.rotation.x = Math.PI / 2.2
+  allyOrbGroup.add(allyOrbCore, allyOrbRing)
+  allyOrbGroup.position.set(0.42, 0.94, -0.18)
+  allyOrbGroup.name = 'allyOrb'
+  allyOrbGroup.visible = false
+  group.add(allyOrbGroup)
+
   return group
 }
 
@@ -249,6 +272,7 @@ export default function PartyBoard3D({
   activePlayerId,
   starNodeId,
   starDropTrigger = 0,
+  roamingAlly = null,
   gimmickState = {},
   cameraMode,
   theme = 'obsidian',
@@ -258,6 +282,7 @@ export default function PartyBoard3D({
   const containerRef = useRef(null)
   const sceneRef = useRef(null)
   const starGroupRef = useRef(null)
+  const roamingAllyGroupRef = useRef(null)
   const surgeBridgeRef = useRef(null)
   const lagoonWaterRef = useRef(null)
   const burstRef = useRef(null)
@@ -270,6 +295,7 @@ export default function PartyBoard3D({
   const cameraModeRef = useRef(cameraMode)
   const activePlayerIdRef = useRef(activePlayerId)
   const starNodeIdRef = useRef(starNodeId)
+  const roamingAllyRef = useRef(roamingAlly)
   const gimmickRef = useRef(gimmickState)
 
   useEffect(() => {
@@ -289,6 +315,26 @@ export default function PartyBoard3D({
   useEffect(() => {
     starNodeIdRef.current = starNodeId
   }, [starNodeId])
+
+  useEffect(() => {
+    roamingAllyRef.current = roamingAlly
+    if (roamingAllyGroupRef.current) {
+      roamingAllyGroupRef.current.visible = Boolean(roamingAlly)
+      if (roamingAlly) {
+        const body = roamingAllyGroupRef.current.getObjectByName('roamingAllyBody')
+        const head = roamingAllyGroupRef.current.getObjectByName('roamingAllyHead')
+        const col = new THREE.Color(roamingAlly.color || '#38bdf8')
+        if (body?.material) {
+          body.material.color.copy(col)
+          body.material.emissive.copy(col)
+        }
+        if (head?.material) {
+          head.material.color.copy(col)
+          head.material.emissive.copy(col)
+        }
+      }
+    }
+  }, [roamingAlly])
 
   useEffect(() => {
     if (!starDropTrigger) return
@@ -856,6 +902,44 @@ export default function PartyBoard3D({
     scene.add(starGroup)
     starGroupRef.current = starGroup
 
+    // Floating 3D Roaming Party Ally Companion + Pulsing Halo Ring
+    const allyGroup = new THREE.Group()
+    const allyMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.45,
+      roughness: 0.22,
+      metalness: 0.2,
+    })
+    const allyBody = new THREE.Mesh(
+      new THREE.ConeGeometry(0.32, 0.62, 14),
+      allyMat,
+    )
+    allyBody.position.y = 0.36
+    allyBody.name = 'roamingAllyBody'
+    const allyHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 16, 14),
+      allyMat.clone(),
+    )
+    allyHead.position.y = 0.84
+    allyHead.name = 'roamingAllyHead'
+    const allyHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.58, 0.05, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0x67e8f9 }),
+    )
+    allyHalo.rotation.x = Math.PI / 2
+    allyHalo.position.y = 0.14
+    const allyGoldHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.035, 8, 20),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
+    )
+    allyGoldHalo.position.y = 1.18
+    allyGoldHalo.rotation.x = Math.PI / 2
+    allyGroup.add(allyBody, allyHead, allyHalo, allyGoldHalo)
+    allyGroup.visible = Boolean(roamingAllyRef.current)
+    scene.add(allyGroup)
+    roamingAllyGroupRef.current = allyGroup
+
     const resizeObserver = new ResizeObserver(() => {
       const w = container.clientWidth || 320
       const h = container.clientHeight || 320
@@ -964,6 +1048,18 @@ export default function PartyBoard3D({
         starRing.rotation.y = elapsed * 1.1
       }
 
+      // Animate Floating Roaming Ally
+      if (roamingAllyGroupRef.current && roamingAllyRef.current) {
+        const ap = nodeToWorld(board, roamingAllyRef.current.nodeId)
+        roamingAllyGroupRef.current.visible = true
+        roamingAllyGroupRef.current.position.set(
+          ap.x,
+          ap.y + 0.18 + Math.sin(elapsed * 3.4) * 0.16,
+          ap.z,
+        )
+        roamingAllyGroupRef.current.rotation.y = elapsed * 1.65
+      }
+
       // Spin Coin Shower 3D coins
       for (const coinEntry of coinEntries.values()) {
         const hover = Math.sin(elapsed * 3.6 + coinEntry.phase) * 0.07
@@ -977,6 +1073,12 @@ export default function PartyBoard3D({
         const isActive = playerId === activePlayerIdRef.current
         const ring = entry.mesh.getObjectByName('activeRing')
         if (ring) ring.visible = isActive
+
+        const allyOrb = entry.mesh.getObjectByName('allyOrb')
+        if (allyOrb && allyOrb.visible) {
+          allyOrb.position.y = 0.94 + Math.sin(elapsed * 4.2) * 0.1
+          allyOrb.rotation.y = elapsed * 2.4
+        }
 
         const t =
           entry.duration > 0
@@ -1081,6 +1183,7 @@ export default function PartyBoard3D({
       burstSystem.dispose()
       burstRef.current = null
       starGroupRef.current = null
+      roamingAllyGroupRef.current = null
       surgeBridgeRef.current = null
       lagoonWaterRef.current = null
       disposeObjectTree(scene)
@@ -1121,7 +1224,20 @@ export default function PartyBoard3D({
           duration: 0,
         }
         map.set(p.id, entry)
-        return
+      }
+
+      // Sync hovering Ally companion orb
+      const allyOrb = entry.mesh.getObjectByName('allyOrb')
+      if (allyOrb) {
+        allyOrb.visible = Boolean(p.ally)
+        if (p.ally?.color) {
+          const core = allyOrb.getObjectByName('allyOrbCore')
+          if (core?.material) {
+            const col = new THREE.Color(p.ally.color)
+            core.material.color.copy(col)
+            core.material.emissive.copy(col)
+          }
+        }
       }
 
       if (entry.targetPos.distanceTo(nextTarget) > 0.01) {
