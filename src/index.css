@@ -7580,3 +7580,141 @@ html.board-fullscreen .modal-backdrop,
 html.board-fullscreen .dice-overlay-backdrop {
   z-index: 70;
 }
+
+/* ==========================================================================
+   MOBILE LANDSCAPE POLISH (iPHONE / SHORT LANDSCAPE VIEWPORTS <= 520px HIGH)
+   ========================================================================== */
+@media (max-height: 520px) and (orientation: landscape) {
+  .app-shell {
+    padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+
+  .party-console-screen {
+    gap: 5px;
+  }
+
+  .game-topbar {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  .topbar-left,
+  .topbar-right {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  .game-topbar .btn,
+  .game-topbar .round-pill,
+  .game-topbar .star-loc-pill,
+  .game-topbar .slanted-dist-pill,
+  .game-topbar .status-badge {
+    font-size: 0.72rem;
+    padding: 3px 8px;
+    white-space: nowrap;
+  }
+
+  .board-3d-frame,
+  .board-3d-frame--full {
+    height: calc(100dvh - 54px);
+    min-height: 240px;
+    border-radius: 16px;
+  }
+
+  .bottom-player-strip {
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    gap: 6px;
+  }
+
+  .strip-player-slot {
+    padding: 5px 8px;
+    border-radius: 12px;
+    gap: 6px;
+  }
+
+  .strip-slot-main {
+    gap: 3px;
+  }
+
+  .strip-player-name {
+    font-size: 0.74rem;
+  }
+
+  .strip-item-pip {
+    width: 16px;
+    height: 16px;
+  }
+
+  .jamboree-host-card,
+  .jamboree-order-card {
+    padding: 10px 14px;
+    gap: 6px;
+    border-radius: 16px;
+    max-height: calc(100dvh - 130px);
+    overflow-y: auto;
+  }
+
+  .jamboree-host-title {
+    font-size: 0.96rem;
+    margin: 0;
+  }
+
+  .jamboree-host-body {
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+
+  .jamboree-host-actions .btn {
+    padding: 7px 12px;
+    font-size: 0.8rem;
+  }
+
+  .party-console-body--strip .party-turn-dock,
+  .party-console-body--strip .jamboree-host-card,
+  .party-console-body--strip .jamboree-order-card,
+  .party-console-body--strip .junction-floating-bar,
+  .party-console-body--strip .map-view-floating-bar {
+    bottom: 72px;
+  }
+
+  html.board-fullscreen .bottom-player-strip {
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+
+  html.board-fullscreen .party-console-body--strip .party-turn-dock,
+  html.board-fullscreen .party-console-body--strip .jamboree-host-card,
+  html.board-fullscreen .party-console-body--strip .jamboree-order-card,
+  html.board-fullscreen .party-console-body--strip .junction-floating-bar,
+  html.board-fullscreen .party-console-body--strip .map-view-floating-bar {
+    bottom: calc(max(6px, env(safe-area-inset-bottom)) + 70px);
+  }
+
+  .party-turn-dock {
+    padding: 5px 7px;
+    gap: 6px;
+  }
+
+  .party-dock-btn {
+    padding: 7px 12px;
+    font-size: 0.8rem;
+  }
+
+  .party-toast-pill {
+    top: 8px;
+    padding: 4px 11px;
+    font-size: 0.74rem;
+  }
+
+  html.board-fullscreen .party-toast-pill {
+    top: calc(max(6px, env(safe-area-inset-top)) + 34px);
+  }
+
+  .modal-card {
+    padding: 12px 16px;
+    max-height: calc(100dvh - 20px);
+    overflow-y: auto;
+  }
+}

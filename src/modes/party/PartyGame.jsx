@@ -3140,16 +3140,18 @@ export default function PartyGame({
             />
           </div>
 
-          {/* Slim Non-Blocking Top-Center Board Narration Toast */}
-          <div className="party-toast-pill" role="status" aria-live="polite">
-            <span
-              className="player-dot"
-              style={{ backgroundColor: activePlayer?.color }}
-            />
-            <span className="party-toast-text">
-              {statusMessage || activityLog[0]}
-            </span>
-          </div>
+          {/* Slim Non-Blocking Top-Center Board Narration Toast (hidden during Intro/Host cards) */}
+          {phase !== 'intro' && phase !== 'turnOrder' && !starReveal && !standingsFlash && (
+            <div className="party-toast-pill" role="status" aria-live="polite">
+              <span
+                className="player-dot"
+                style={{ backgroundColor: activePlayer?.color }}
+              />
+              <span className="party-toast-text">
+                {statusMessage || activityLog[0]}
+              </span>
+            </div>
+          )}
 
           {itemBanner && (
             <div className="item-banner" style={{ borderColor: itemBanner.color }}>
