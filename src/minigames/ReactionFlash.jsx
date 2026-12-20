@@ -21,6 +21,17 @@ export default function ReactionFlash({ players, onFinish }) {
   const [status, setStatus] = useState(humans.length > 0 ? 'ready' : 'cpuOnly') // ready | waiting | go | recorded | cpuOnly
   const [results, setResults] = useState({})
   const [lastFeedback, setLastFeedback] = useState('')
+  const [pressed, setPressed] = useState(false)
+  const [cpuHits, setCpuHits] = useState([]) // [{ id, name, color, label }]
+
+  const cpus = useMemo(() => players.filter((p) => p.type === 'cpu'), [players])
+  const cpuSimRef = useRef(
+    Object.fromEntries(
+      players
+        .filter((p) => p.type === 'cpu')
+        .map((p) => [p.id, simulateCpuReaction(p.difficulty)]),
+    ),
+  )
 
   const goTimeRef = useRef(0)
   const resultsRef = useRef(results)
@@ -41,7 +52,7 @@ export default function ReactionFlash({ players, onFinish }) {
             scoreLabel: entry.dq ? 'False Start' : `${entry.ms} ms`,
           }
         }
-        const sim = simulateCpuReaction(p.difficulty)
+        const sim = cpuSimRef.current[p.id] || simulateCpuReaction(p.difficulty)
         return {
           playerId: p.id,
           dq: sim.dq,
@@ -98,8 +109,35 @@ export default function ReactionFlash({ players, onFinish }) {
     [activeHuman, humanIdx, humans.length, finalizeMatch],
   )
 
+  // Reveal live CPU reaction badges right as each CPU reacts after GO!
+  useEffect(() => {
+    if (status !== 'go' || cpus.length === 0) return undefined
+    const timers = cpus.map((cpu) => {
+      const sim = cpuSimRef.current[cpu.id]
+      const delay = sim?.dq ? 120 : Math.min(900, sim?.ms || 350)
+      return setTimeout(() => {
+        setCpuHits((prev) => {
+          if (prev.some((x) => x.id === cpu.id)) return prev
+          return [
+            ...prev,
+            {
+              id: cpu.id,
+              name: cpu.name,
+              color: cpu.color,
+              label: sim?.dq ? 'DQ' : `${sim.ms}ms`,
+            },
+          ]
+        })
+      }, delay)
+    })
+    return () => timers.forEach((id) => clearTimeout(id))
+  }, [status, cpus])
+
   const handleTrigger = useCallback(() => {
+    setPressed(true)
+    setTimeout(() => setPressed(false), 180)
     if (status === 'ready') {
+      setCpuHits([])
       setStatus('waiting')
       return
     }
@@ -150,7 +188,7 @@ export default function ReactionFlash({ players, onFinish }) {
 
       <button
         type="button"
-        className={`reaction-pad reaction-pad--${status}`}
+        className={`reaction-pad reaction-pad--3d reaction-pad--${status} ${pressed ? 'is-pressed' : ''}`}
         disabled={status === 'recorded'}
         onPointerDown={(e) => {
           e.preventDefault()
@@ -182,6 +220,21 @@ export default function ReactionFlash({ players, onFinish }) {
           </>
         )}
       </button>
+
+      {cpuHits.length > 0 && (
+        <div className="cpu-live-strip" aria-label="CPU reactions">
+          {cpuHits.map((hit) => (
+            <div key={hit.id} className="cpu-live-pill">
+              <span
+                className="player-dot"
+                style={{ backgroundColor: hit.color }}
+              />
+              <span>{hit.name}</span>
+              <strong className="tabular">{hit.label}</strong>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

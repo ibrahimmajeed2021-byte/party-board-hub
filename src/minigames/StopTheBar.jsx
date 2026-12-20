@@ -22,7 +22,19 @@ export default function StopTheBar({ players, onFinish }) {
   const [markerPct, setMarkerPct] = useState(10)
   const [totalPts, setTotalPts] = useState(0)
   const [lastHit, setLastHit] = useState('')
+  const [bullseyeFlash, setBullseyeFlash] = useState(false)
   const [scoresMap, setScoresMap] = useState({})
+  const [cpuLivePts, setCpuLivePts] = useState(() =>
+    Object.fromEntries(
+      players.filter((p) => p.type === 'cpu').map((p) => [p.id, 0]),
+    ),
+  )
+
+  const cpus = useMemo(() => players.filter((p) => p.type === 'cpu'), [players])
+  const cpuLiveRef = useRef(cpuLivePts)
+  useEffect(() => {
+    cpuLiveRef.current = cpuLivePts
+  }, [cpuLivePts])
 
   const markerRef = useRef(10)
   const scoresMapRef = useRef(scoresMap)
@@ -39,7 +51,7 @@ export default function StopTheBar({ players, onFinish }) {
           const pts =
             p.type === 'human'
               ? finalHumans[p.id] ?? 0
-              : simulateCpuStopBar(p.difficulty)
+              : cpuLiveRef.current[p.id] || simulateCpuStopBar(p.difficulty)
           return {
             playerId: p.id,
             scoreValue: pts,
@@ -88,8 +100,29 @@ export default function StopTheBar({ players, onFinish }) {
 
     const distFromCenter = Math.abs(markerRef.current - 50)
     const roundPts = Math.max(0, Math.round(100 - distFromCenter * 2.4))
-    if (roundPts >= 82) coinGain()
-    else diceLand()
+    diceLand()
+    if (roundPts >= 82) {
+      coinGain()
+      setBullseyeFlash(true)
+      setTimeout(() => setBullseyeFlash(false), 520)
+    }
+
+    // Advance live CPU scores for this try
+    if (humanIdx === 0 && cpus.length > 0) {
+      setCpuLivePts((prev) => {
+        const next = { ...prev }
+        for (const cpu of cpus) {
+          const perTry =
+            cpu.difficulty === 'hard'
+              ? 78 + Math.floor(Math.random() * 22)
+              : cpu.difficulty === 'easy'
+                ? 42 + Math.floor(Math.random() * 34)
+                : 62 + Math.floor(Math.random() * 28)
+          next[cpu.id] = (next[cpu.id] || 0) + perTry
+        }
+        return next
+      })
+    }
 
     const nextTotal = totalPts + roundPts
     setTotalPts(nextTotal)
@@ -121,7 +154,7 @@ export default function StopTheBar({ players, onFinish }) {
         }
       }
     }, 620)
-  }, [phase, activeHuman, totalPts, roundNum, humanIdx, humans.length, finalize])
+  }, [phase, activeHuman, totalPts, roundNum, humanIdx, humans.length, cpus, finalize])
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -159,7 +192,10 @@ export default function StopTheBar({ players, onFinish }) {
         </div>
       )}
 
-      <div className="stopbar-track" aria-label="Timing bar">
+      <div
+        className={`stopbar-track stopbar-track--3d ${bullseyeFlash ? 'is-bullseye' : ''}`}
+        aria-label="Timing bar"
+      >
         <div className="stopbar-sweetspot" />
         <div
           className="stopbar-marker"
@@ -168,6 +204,21 @@ export default function StopTheBar({ players, onFinish }) {
       </div>
 
       {lastHit && <div className="stopbar-feedback tabular">{lastHit}</div>}
+
+      {cpus.length > 0 && (
+        <div className="cpu-live-strip" aria-label="Live CPU scores">
+          {cpus.map((cpu) => (
+            <div key={cpu.id} className="cpu-live-pill">
+              <span
+                className="player-dot"
+                style={{ backgroundColor: cpu.color }}
+              />
+              <span>{cpu.name}</span>
+              <strong className="tabular">{cpuLivePts[cpu.id] || 0}</strong>
+            </div>
+          ))}
+        </div>
+      )}
 
       <button
         type="button"

@@ -3,10 +3,10 @@ import { coinGain, coinLose } from '../engine/sound'
 
 const DURATION_MS = 10000
 
-function simulateCpuTargetPop(difficulty) {
-  if (difficulty === 'easy') return 5 + Math.floor(Math.random() * 4)
-  if (difficulty === 'hard') return 11 + Math.floor(Math.random() * 6)
-  return 8 + Math.floor(Math.random() * 5)
+function cpuHitIntervalMs(difficulty) {
+  if (difficulty === 'easy') return 1350 + Math.random() * 480
+  if (difficulty === 'hard') return 640 + Math.random() * 240
+  return 900 + Math.random() * 340
 }
 
 function generateBoardPop() {
@@ -14,7 +14,6 @@ function generateBoardPop() {
   const targetIdx = Math.floor(Math.random() * 9)
   cells[targetIdx] = 'target'
 
-  // 55% chance to also spawn a red bomb on a different cell
   if (Math.random() < 0.55) {
     let bombIdx = Math.floor(Math.random() * 9)
     if (bombIdx === targetIdx) bombIdx = (targetIdx + 1) % 9
@@ -28,23 +27,34 @@ export default function TargetPop({ players, onFinish }) {
     () => players.filter((p) => p.type === 'human'),
     [players],
   )
+  const cpus = useMemo(() => players.filter((p) => p.type === 'cpu'), [players])
+
   const [humanIdx, setHumanIdx] = useState(0)
   const [phase, setPhase] = useState(
     humans.length === 0 ? 'cpuOnly' : humans.length === 1 ? 'running' : 'ready',
   )
   const [timeLeftMs, setTimeLeftMs] = useState(DURATION_MS)
   const [cells, setCells] = useState(() => generateBoardPop())
+  const [cellPops, setCellPops] = useState({})
   const [score, setScore] = useState(0)
   const [scoresMap, setScoresMap] = useState({})
+  const [cpuScores, setCpuScores] = useState(() =>
+    Object.fromEntries(cpus.map((p) => [p.id, 0])),
+  )
 
   const scoreRef = useRef(0)
   const scoresMapRef = useRef(scoresMap)
+  const cpuScoresRef = useRef(cpuScores)
+
   useEffect(() => {
     scoreRef.current = score
   }, [score])
   useEffect(() => {
     scoresMapRef.current = scoresMap
   }, [scoresMap])
+  useEffect(() => {
+    cpuScoresRef.current = cpuScores
+  }, [cpuScores])
 
   const activeHuman = humans[humanIdx]
 
@@ -55,7 +65,12 @@ export default function TargetPop({ players, onFinish }) {
           const pts =
             p.type === 'human'
               ? finalHumans[p.id] ?? 0
-              : simulateCpuTargetPop(p.difficulty)
+              : cpuScoresRef.current[p.id] ||
+                (p.difficulty === 'hard'
+                  ? 12
+                  : p.difficulty === 'easy'
+                    ? 6
+                    : 9)
           return {
             playerId: p.id,
             scoreValue: pts,
@@ -104,11 +119,24 @@ export default function TargetPop({ players, onFinish }) {
       setCells(generateBoardPop())
     }, 640)
 
+    const cpuTimers =
+      humanIdx === 0
+        ? cpus.map((cpu) =>
+            setInterval(() => {
+              setCpuScores((prev) => ({
+                ...prev,
+                [cpu.id]: (prev[cpu.id] || 0) + 1,
+              }))
+            }, cpuHitIntervalMs(cpu.difficulty)),
+          )
+        : []
+
     return () => {
       clearInterval(timer)
       clearInterval(spawner)
+      cpuTimers.forEach((id) => clearInterval(id))
     }
-  }, [phase, activeHuman, humanIdx, humans.length, finalize])
+  }, [phase, activeHuman, humanIdx, humans.length, cpus, finalize])
 
   const handleCellHit = useCallback(
     (idx) => {
@@ -118,10 +146,19 @@ export default function TargetPop({ players, onFinish }) {
       if (kind === 'target') {
         coinGain()
         setScore((s) => s + 1)
+        setCellPops((prev) => ({ ...prev, [idx]: { text: '+1', kind: 'good' } }))
       } else {
         coinLose()
         setScore((s) => Math.max(0, s - 1))
+        setCellPops((prev) => ({ ...prev, [idx]: { text: '-1', kind: 'bad' } }))
       }
+      setTimeout(() => {
+        setCellPops((prev) => {
+          const next = { ...prev }
+          delete next[idx]
+          return next
+        })
+      }, 420)
       setCells((prev) => {
         const next = [...prev]
         next[idx] = null
@@ -146,7 +183,7 @@ export default function TargetPop({ players, onFinish }) {
   if (phase === 'cpuOnly') {
     return (
       <div className="mg-stage">
-        <p className="mg-instruction">Simulating CPU target scores...</p>
+        <p className="mg-instruction">CPUs are popping targets...</p>
       </div>
     )
   }
@@ -183,27 +220,52 @@ export default function TargetPop({ players, onFinish }) {
         </button>
       ) : (
         <div className="memory-grid" role="group" aria-label="Target Pop grid">
-          {cells.map((kind, idx) => (
-            <button
-              key={idx}
-              type="button"
-              className={`memory-cell target-cell ${kind === 'target' ? 'target-cell--good' : ''} ${kind === 'bomb' ? 'target-cell--bomb' : ''}`}
-              disabled={phase !== 'running'}
-              onPointerDown={(e) => {
-                e.preventDefault()
-                handleCellHit(idx)
-              }}
-            >
-              <span className="target-cell-glyph">
-                {kind === 'target' ? '+1' : kind === 'bomb' ? '×' : idx + 1}
-              </span>
-            </button>
+          {cells.map((kind, idx) => {
+            const pop = cellPops[idx]
+            return (
+              <button
+                key={idx}
+                type="button"
+                className={`bevel-tile target-cell ${kind === 'target' ? 'target-cell--good' : ''} ${kind === 'bomb' ? 'target-cell--bomb' : ''}`}
+                disabled={phase !== 'running'}
+                onPointerDown={(e) => {
+                  e.preventDefault()
+                  handleCellHit(idx)
+                }}
+              >
+                <span className="target-cell-glyph">
+                  {kind === 'target' ? '+1' : kind === 'bomb' ? '×' : idx + 1}
+                </span>
+                {pop && (
+                  <span
+                    className={`mg-pop-float mg-pop-float--${pop.kind} tabular`}
+                  >
+                    {pop.text}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {cpus.length > 0 && (
+        <div className="cpu-live-strip" aria-label="Live CPU scores">
+          {cpus.map((cpu) => (
+            <div key={cpu.id} className="cpu-live-pill">
+              <span
+                className="player-dot"
+                style={{ backgroundColor: cpu.color }}
+              />
+              <span>{cpu.name}</span>
+              <strong className="tabular">{cpuScores[cpu.id] || 0}</strong>
+            </div>
           ))}
         </div>
       )}
 
       <p className="mg-hint">
-        Tap green (+1) and dodge red bombs (-1). Keys 1–9 work on Mac!
+        Tap raised green targets (+1) and dodge red bombs (-1). Keys 1–9 work on Mac!
       </p>
     </div>
   )

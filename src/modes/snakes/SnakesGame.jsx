@@ -25,7 +25,9 @@ import {
   VolumeOffIcon,
   VolumeOnIcon,
 } from '../../components/Icons'
+import ItemMinigameModal from '../../components/ItemMinigameModal'
 import MinigameHost from '../../components/MinigameHost'
+import RouletteWheelModal from '../../components/RouletteWheelModal'
 import ShopModal from '../../components/ShopModal'
 import SpaceEventModal from '../../components/SpaceEventModal'
 import {
@@ -105,6 +107,8 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
   const [logs, setLogs] = useState(['Match started — first to Tile 64 wins.'])
   const [pendingModal, setPendingModal] = useState(null)
   const [chanceTimeActor, setChanceTimeActor] = useState(null)
+  const [rouletteSession, setRouletteSession] = useState(null) // { spaceType, player }
+  const [itemMinigameSession, setItemMinigameSession] = useState(null) // { player, isTrailing }
   const [boardCoins, setBoardCoins] = useState([]) // [{ tileId, value }]
   const [shopSession, setShopSession] = useState(null)
   const [diceSession, setDiceSession] = useState(null)
@@ -544,6 +548,95 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
       }
     },
     [spawnCoinPopup, showItemBanner],
+  )
+
+  const handleRouletteComplete = useCallback(
+    (outcome) => {
+      if (!rouletteSession || !outcome) return
+      const { player } = rouletteSession
+      const effect = outcome.effect
+      const prevCoins = Object.fromEntries(
+        playersRef.current.map((p) => [p.id, p.coins]),
+      )
+
+      let updated = playersRef.current.map((p) => ({
+        ...p,
+        items: [...p.items],
+      }))
+      const actorIdx = updated.findIndex((p) => p.id === player.id)
+      let logMsg = `${player.name}: ${outcome.title}`
+
+      if (actorIdx !== -1) {
+        const actor = updated[actorIdx]
+        if (effect.kind === 'coins') {
+          const gain =
+            effect.amount > 0 && actor.goldenBoot
+              ? effect.amount * 2
+              : effect.amount
+          if (effect.amount > 0 && actor.goldenBoot) actor.goldenBoot = false
+          actor.coins = Math.max(0, actor.coins + gain)
+          logMsg = `${actor.name}: ${gain >= 0 ? '+' : ''}${gain} coins!`
+        } else if (effect.kind === 'grantRandomItem') {
+          const res = awardRandomItemOrCoins(actorIdx, updated)
+          updated = res.updated
+          logMsg = res.summary
+        } else if (effect.kind === 'loseItem') {
+          if (actor.items.length > 0) {
+            const idx = Math.floor(Math.random() * actor.items.length)
+            const [lostId] = actor.items.splice(idx, 1)
+            logMsg = `${actor.name} lost ${SHOP_ITEMS[lostId]?.name || lostId}!`
+          } else {
+            actor.coins = Math.max(0, actor.coins + (effect.fallbackCoins || -3))
+            logMsg = `${actor.name} had no items (${effect.fallbackCoins || -3} coins).`
+          }
+        } else if (effect.kind === 'move') {
+          actor.position = Math.max(
+            1,
+            Math.min(TOTAL_TILES, actor.position + effect.delta),
+          )
+          stepHop(2)
+          logMsg = `${actor.name} moved to Tile ${actor.position}!`
+        }
+      }
+
+      for (const p of updated) {
+        const delta = p.coins - (prevCoins[p.id] ?? p.coins)
+        if (delta !== 0) spawnCoinPopup(p.id, delta, false)
+      }
+
+      setPlayers(updated)
+      playersRef.current = updated
+      setRouletteSession(null)
+      pushLog(logMsg)
+      advanceTurn(updated)
+    },
+    [rouletteSession, awardRandomItemOrCoins, spawnCoinPopup, pushLog, advanceTurn],
+  )
+
+  const handleItemMinigameComplete = useCallback(
+    ({ wonItemId, bonusCoins, summary }) => {
+      if (!itemMinigameSession) return
+      const { player } = itemMinigameSession
+      const updated = playersRef.current.map((p) => {
+        if (p.id !== player.id) return p
+        return {
+          ...p,
+          coins: p.coins + (bonusCoins || 0),
+          items: wonItemId ? [...p.items, wonItemId] : p.items,
+        }
+      })
+
+      if (bonusCoins > 0) {
+        spawnCoinPopup(player.id, bonusCoins, false)
+      }
+
+      setPlayers(updated)
+      playersRef.current = updated
+      setItemMinigameSession(null)
+      pushLog(summary)
+      advanceTurn(updated)
+    },
+    [itemMinigameSession, spawnCoinPopup, pushLog, advanceTurn],
   )
 
   const handleChanceTimeComplete = useCallback(
@@ -1103,13 +1196,17 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
       }
 
       if (landedType === 'item') {
-        const res = awardRandomItemOrCoins(turnIdx, currentList)
-        setPlayers(res.updated)
-        playersRef.current = res.updated
-        pushLog(res.summary)
-        await sleep(420)
-        if (gameRunIdRef.current !== runId) return
-        advanceTurn(res.updated)
+        const sorted = [...currentList].sort((a, b) => b.position - a.position)
+        const rank = sorted.findIndex((p) => p.id === landedActor.id) + 1
+        const isTrailing = rank >= Math.max(3, Math.ceil(currentList.length / 2) + 1)
+        setItemMinigameSession({ player: landedActor, isTrailing })
+        setPhase('modal')
+        return
+      }
+
+      if (landedType === 'lucky' || landedType === 'unlucky') {
+        setRouletteSession({ spaceType: landedType, player: landedActor })
+        setPhase('modal')
         return
       }
 
@@ -1119,12 +1216,7 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
         return
       }
 
-      if (
-        landedType === 'lucky' ||
-        landedType === 'unlucky' ||
-        landedType === 'event' ||
-        landedType === 'bowser'
-      ) {
+      if (landedType === 'event' || landedType === 'bowser') {
         const modalPayload = prepareSpecialModal(
           landedType,
           landedActor,
@@ -1148,7 +1240,6 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
       openShopForPlayer,
       consumePlayerItem,
       spawnCoinPopup,
-      awardRandomItemOrCoins,
       advanceTurn,
       prepareSpecialModal,
     ],
@@ -1365,6 +1456,8 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
     setBoardFlippedRounds(0)
     setPendingModal(null)
     setChanceTimeActor(null)
+    setRouletteSession(null)
+    setItemMinigameSession(null)
     setBoardCoins([])
     boardCoinsRef.current = []
     setShopSession(null)
@@ -1870,6 +1963,23 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
       )}
 
       <SpaceEventModal event={pendingModal} onConfirm={applyModalOutcome} />
+
+      {rouletteSession && (
+        <RouletteWheelModal
+          spaceType={rouletteSession.spaceType}
+          player={rouletteSession.player}
+          onComplete={handleRouletteComplete}
+        />
+      )}
+
+      {itemMinigameSession && (
+        <ItemMinigameModal
+          mode="snakes"
+          player={itemMinigameSession.player}
+          isTrailing={itemMinigameSession.isTrailing}
+          onComplete={handleItemMinigameComplete}
+        />
+      )}
 
       {chanceTimeActor && (
         <ChanceTimeModal

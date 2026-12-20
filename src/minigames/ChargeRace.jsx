@@ -177,10 +177,15 @@ export default function ChargeRace({ players, onFinish }) {
                 <span>{p.name}</span>
                 <span className="charge-pct tabular">{pct}%</span>
               </div>
-              <div className="charge-track">
+              <div className="charge-track charge-track--3d">
                 <div
                   className="charge-fill"
                   style={{ width: `${pct}%`, backgroundColor: p.color }}
+                />
+                <span
+                  className="charge-runner-marker"
+                  style={{ left: `${Math.min(97, Math.max(3, pct))}%`, backgroundColor: p.color }}
+                  aria-hidden="true"
                 />
               </div>
             </div>

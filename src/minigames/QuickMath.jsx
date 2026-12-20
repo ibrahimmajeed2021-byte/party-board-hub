@@ -68,6 +68,28 @@ export default function QuickMath({ players, onFinish }) {
   const [qIdx, setQIdx] = useState(0)
   const [correctCount, setCorrectCount] = useState(0)
   const [scoresMap, setScoresMap] = useState({})
+  const cpus = useMemo(() => players.filter((p) => p.type === 'cpu'), [players])
+  const [cpuStep, setCpuStep] = useState(() =>
+    Object.fromEntries(
+      players.filter((p) => p.type === 'cpu').map((p) => [p.id, 0]),
+    ),
+  )
+
+  useEffect(() => {
+    if (phase !== 'running' || humanIdx !== 0 || cpus.length === 0) return undefined
+    const timers = cpus.map((cpu) => {
+      const pace =
+        cpu.difficulty === 'hard' ? 1100 : cpu.difficulty === 'easy' ? 2100 : 1550
+      return setInterval(() => {
+        setCpuStep((prev) => {
+          const cur = prev[cpu.id] || 0
+          if (cur >= TOTAL_QUESTIONS) return prev
+          return { ...prev, [cpu.id]: cur + 1 }
+        })
+      }, pace)
+    })
+    return () => timers.forEach((id) => clearInterval(id))
+  }, [phase, humanIdx, cpus])
 
   const startRef = useRef(0)
   const scoresMapRef = useRef(scoresMap)
@@ -219,6 +241,23 @@ export default function QuickMath({ players, onFinish }) {
             </div>
           </div>
         )
+      )}
+
+      {cpus.length > 0 && (
+        <div className="cpu-live-strip" aria-label="Live CPU progress">
+          {cpus.map((cpu) => (
+            <div key={cpu.id} className="cpu-live-pill">
+              <span
+                className="player-dot"
+                style={{ backgroundColor: cpu.color }}
+              />
+              <span>{cpu.name}</span>
+              <strong className="tabular">
+                Q{cpuStep[cpu.id] || 0}/{TOTAL_QUESTIONS}
+              </strong>
+            </div>
+          ))}
+        </div>
       )}
 
       <p className="mg-hint">Answer 5 fast! Tap a choice or press 1, 2, or 3.</p>

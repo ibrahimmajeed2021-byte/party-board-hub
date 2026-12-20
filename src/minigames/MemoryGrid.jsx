@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { coinGain, coinLose, diceTick } from '../engine/sound'
 
 const PATTERN_LENGTH = 4
 
@@ -15,7 +16,7 @@ function generatePattern() {
 
 function simulateCpuMemory(difficulty) {
   if (difficulty === 'easy') {
-    const matched = Math.floor(Math.random() * 3) + 1 // 1..3
+    const matched = Math.floor(Math.random() * 3) + 1
     return { matched, timeMs: 3200 + Math.round(Math.random() * 1400) }
   }
   if (difficulty === 'hard') {
@@ -33,7 +34,7 @@ export default function MemoryGrid({ players, onFinish }) {
   )
   const [humanIdx, setHumanIdx] = useState(0)
   const [pattern, setPattern] = useState(() => generatePattern())
-  const [phase, setPhase] = useState(humans.length > 0 ? 'showing' : 'cpuOnly') // showing | input | feedback | cpuOnly
+  const [phase, setPhase] = useState(humans.length > 0 ? 'showing' : 'cpuOnly')
   const [litCell, setLitCell] = useState(null)
   const [entered, setEntered] = useState([])
   const [feedback, setFeedback] = useState('')
@@ -70,20 +71,20 @@ export default function MemoryGrid({ players, onFinish }) {
 
   useEffect(() => {
     if (phase !== 'cpuOnly') return undefined
-    const t = setTimeout(() => finalize({}), 900)
+    const t = setTimeout(() => finalize({}), 850)
     return () => clearTimeout(t)
   }, [phase, finalize])
 
-  // Flash pattern sequence
   useEffect(() => {
     if (phase !== 'showing') return undefined
     let cancelled = false
 
     async function playSequence() {
-      await new Promise((r) => setTimeout(r, 420))
+      await new Promise((r) => setTimeout(r, 380))
       for (let i = 0; i < pattern.length; i += 1) {
         if (cancelled) return
         setLitCell(pattern[i])
+        diceTick(i)
         await new Promise((r) => setTimeout(r, 460))
         if (cancelled) return
         setLitCell(null)
@@ -123,7 +124,7 @@ export default function MemoryGrid({ players, onFinish }) {
         } else {
           finalize(nextScores)
         }
-      }, 900)
+      }, 850)
     },
     [activeHuman, humanIdx, humans.length, finalize],
   )
@@ -135,23 +136,25 @@ export default function MemoryGrid({ players, onFinish }) {
       const expected = pattern[step]
 
       if (cellIdx !== expected) {
+        coinLose()
         finishHumanTurn(step, `Matched ${step}/${PATTERN_LENGTH}`)
         return
       }
 
+      diceTick(step + 2)
       const nextEntered = [...entered, cellIdx]
       setEntered(nextEntered)
       setLitCell(cellIdx)
-      setTimeout(() => setLitCell(null), 160)
+      setTimeout(() => setLitCell(null), 190)
 
       if (nextEntered.length === pattern.length) {
+        coinGain()
         finishHumanTurn(PATTERN_LENGTH, `Perfect ${PATTERN_LENGTH}/${PATTERN_LENGTH}!`)
       }
     },
     [phase, entered, pattern, finishHumanTurn],
   )
 
-  // Keyboard 1-9 support on Mac
   useEffect(() => {
     function onKeyDown(e) {
       if (phase !== 'input') return
@@ -167,7 +170,7 @@ export default function MemoryGrid({ players, onFinish }) {
   if (phase === 'cpuOnly') {
     return (
       <div className="mg-stage">
-        <p className="mg-instruction">Simulating CPU memory patterns...</p>
+        <p className="mg-instruction">CPUs are repeating the memory grid...</p>
       </div>
     )
   }
@@ -196,7 +199,7 @@ export default function MemoryGrid({ players, onFinish }) {
           <button
             key={idx}
             type="button"
-            className={`memory-cell ${litCell === idx ? 'is-lit' : ''}`}
+            className={`bevel-tile memory-flip-tile ${litCell === idx ? 'is-lit' : ''}`}
             disabled={phase !== 'input'}
             onPointerDown={(e) => {
               e.preventDefault()
@@ -210,7 +213,7 @@ export default function MemoryGrid({ players, onFinish }) {
 
       <p className="mg-hint">
         {phase === 'showing'
-          ? 'Memorize the 4-tile sequence...'
+          ? 'Watch the 4-tile flip sequence...'
           : phase === 'input'
             ? 'Repeat the sequence (tap tiles or press keys 1–9).'
             : feedback}

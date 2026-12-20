@@ -2,8 +2,8 @@ export const CPU_DIFFICULTIES = {
   easy: {
     id: 'easy',
     label: 'Easy',
-    turnDelayMs: 850,
-    modalDelayMs: 1450,
+    turnDelayMs: 700,
+    modalDelayMs: 1150,
     itemUseChance: 0.4,
     shopBuyChance: 0.45,
     smartTargetChance: 0.25,
@@ -11,8 +11,8 @@ export const CPU_DIFFICULTIES = {
   normal: {
     id: 'normal',
     label: 'Normal',
-    turnDelayMs: 720,
-    modalDelayMs: 1300,
+    turnDelayMs: 580,
+    modalDelayMs: 1050,
     itemUseChance: 0.7,
     shopBuyChance: 0.75,
     smartTargetChance: 0.7,
@@ -20,8 +20,8 @@ export const CPU_DIFFICULTIES = {
   hard: {
     id: 'hard',
     label: 'Hard',
-    turnDelayMs: 600,
-    modalDelayMs: 1150,
+    turnDelayMs: 480,
+    modalDelayMs: 950,
     itemUseChance: 0.92,
     shopBuyChance: 0.9,
     smartTargetChance: 0.95,
