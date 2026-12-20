@@ -4730,7 +4730,7 @@ button {
 }
 
 /* ==========================================================================
-   BRIGHT NINTENDO / MARIO PARTY UI OVERHAUL & PARTY MODE SIDEBAR FIX
+   BRIGHT PARTY BOARD HUB UI OVERHAUL & PARTY MODE SIDEBAR FIX
    ========================================================================== */
 
 /* Glossy White / Cream Cards & Panels */
@@ -5879,7 +5879,7 @@ button {
 }
 
 /* ==========================================================================
-   MARIO PARTY JAMBOREE INTRO, TURN ORDER CEREMONY & ON-SCREEN BANNERS
+   PARTY BOARD INTRO, TURN ORDER CEREMONY & ON-SCREEN BANNERS
    ========================================================================== */
 .jamboree-host-card,
 .jamboree-order-card {
@@ -6610,4 +6610,348 @@ button {
   border: 2px solid #fcd34d;
   font-size: 0.86rem;
   color: #1e293b;
+}
+
+/* ==========================================================================
+   MILESTONE 5.9: FULL-BLEED 4-CORNER CONSOLE HUD, PHANTOM BOOTH & SCROLL SHOP
+   ========================================================================== */
+.party-console-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.party-console-body {
+  position: relative;
+  width: 100%;
+}
+
+.party-stage-full {
+  position: relative;
+  width: 100%;
+  padding: 0;
+}
+
+.board-3d-frame--full {
+  height: calc(100svh - 76px);
+  min-height: 460px;
+}
+
+/* Desktop: 4 Floating Corner Player Cards anchored over the 3D stage */
+.corner-hud-grid {
+  position: absolute;
+  inset: 12px;
+  z-index: 16;
+  pointer-events: none;
+}
+
+.corner-player-card {
+  position: absolute;
+  pointer-events: auto;
+  width: 214px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border: 3px solid var(--player-accent, #cbd5e1);
+  border-radius: 18px;
+  padding: 9px 11px;
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow:
+    0 5px 0 rgba(15, 23, 42, 0.16),
+    0 12px 24px rgba(15, 23, 42, 0.16);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.corner-player-card--0 {
+  top: 0;
+  left: 0;
+}
+
+.corner-player-card--1 {
+  top: 0;
+  right: 0;
+}
+
+.corner-player-card--2 {
+  bottom: 0;
+  left: 0;
+}
+
+.corner-player-card--3 {
+  bottom: 0;
+  right: 0;
+}
+
+.corner-player-card.is-active {
+  transform: scale(1.03);
+  box-shadow:
+    0 0 0 3px #facc15,
+    0 0 22px rgba(250, 204, 21, 0.65),
+    0 6px 0 rgba(15, 23, 42, 0.18);
+}
+
+.corner-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.corner-rank-badge {
+  font-size: 0.66rem;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  flex-shrink: 0;
+}
+
+.corner-rank-badge--1st {
+  background: linear-gradient(180deg, #fef08a 0%, #facc15 100%);
+  color: #451a03;
+  border: 1px solid #d97706;
+}
+
+.corner-rank-badge--2nd {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.corner-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.22);
+  flex-shrink: 0;
+}
+
+.corner-player-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.corner-card-stats {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.corner-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.corner-item-slots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.corner-item-slot {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: #f1f5f9;
+  border: 1.5px dashed #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #334155;
+}
+
+.corner-item-slot.has-item {
+  background: #ffffff;
+  border-style: solid;
+  border-color: #94a3b8;
+  box-shadow: 0 2px 0 rgba(15, 23, 42, 0.08);
+}
+
+.corner-status-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mini-status--turbo {
+  background: #fef08a;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
+/* Slim Non-Blocking Top-Center Narration Toast */
+.party-toast-pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(calc(100% - 460px), 460px);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.93);
+  backdrop-filter: blur(8px);
+  border: 2px solid #cbd5e1;
+  color: #0f172a;
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.14);
+}
+
+.party-toast-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.party-toast-dist {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fef08a;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
+/* Floating Bottom-Center 3-Option Turn Action Dock */
+.party-turn-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border: 2.5px solid #cbd5e1;
+  box-shadow:
+    0 6px 0 rgba(15, 23, 42, 0.16),
+    0 16px 32px rgba(15, 23, 42, 0.22);
+}
+
+.party-dock-btn {
+  padding: 10px 15px;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.party-dock-btn--roll {
+  padding: 10px 22px;
+  font-size: 0.94rem;
+}
+
+/* Phantom Booth Modal & Scrollable Party Shop Grid */
+.modal-card--phantom {
+  max-width: 450px;
+  border-color: #7c3aed;
+}
+
+.modal-badge--phantom {
+  background: #ede9fe;
+  border-color: #7c3aed;
+  color: #5b21b6;
+}
+
+.phantom-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.shop-grid {
+  max-height: min(52svh, 360px);
+  overflow-y: auto;
+  padding-right: 3px;
+}
+
+/* Tablet & Mobile Portrait (<= 900px / <= 640px): clean 2x2 grid ABOVE the 3D stage */
+@media (max-width: 900px) {
+  .party-toast-pill {
+    max-width: calc(100% - 28px);
+  }
+}
+
+@media (max-width: 640px) {
+  .party-console-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .corner-hud-grid {
+    position: static;
+    inset: auto;
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .corner-player-card {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    width: 100%;
+    padding: 7px 8px;
+    border-radius: 14px;
+    gap: 4px;
+  }
+
+  .corner-player-card.is-active {
+    transform: none;
+  }
+
+  .board-3d-frame--full {
+    height: min(460px, 56svh);
+    min-height: 310px;
+  }
+
+  .party-turn-dock {
+    bottom: 10px;
+    width: calc(100% - 20px);
+    justify-content: space-between;
+    padding: 6px 7px;
+    gap: 6px;
+  }
+
+  .party-dock-btn {
+    flex: 1;
+    padding: 9px 6px;
+    font-size: 0.78rem;
+  }
+
+  .party-dock-btn--roll {
+    flex: 1.2;
+    padding: 9px 10px;
+    font-size: 0.84rem;
+  }
 }

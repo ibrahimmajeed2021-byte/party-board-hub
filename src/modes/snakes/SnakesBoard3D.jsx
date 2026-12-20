@@ -31,7 +31,7 @@ const TILE_THEME = {
   unlucky: { bg: '#F59E0B', accent: '#FDE68A', tag: 'OOPS' },
   event: { bg: '#8B5CF6', accent: '#DDD6FE', tag: 'EVENT' },
   chanceTime: { bg: '#EC4899', accent: '#FBCFE8', tag: 'CHANCE' },
-  bowser: { bg: '#DC2626', accent: '#FCA5A5', tag: 'BOWSER' },
+  bowser: { bg: '#DC2626', accent: '#FCA5A5', tag: 'CHAOS' },
 }
 
 const GLOW_RING_TYPES = new Set([

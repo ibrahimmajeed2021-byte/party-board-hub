@@ -9,6 +9,7 @@ import {
   DiceIcon,
   DuelIcon,
   ItemIcon,
+  PhantomIcon,
   ShopIcon,
   StarIcon,
   TrophyIcon,
@@ -193,6 +194,7 @@ function createInitialPlayers(configs) {
     items: [],
     cursed: false,
     goldenBoot: false,
+    turboBoost: false,
     alignment: 'good',
     stats: {
       maxCoins: STARTING_COINS,
@@ -240,6 +242,40 @@ function choosePartyCpuItem(player, allPlayers, board, starNodeId, gimmick) {
 
   if (player.items.includes('goldenPipe') && distToStar > 3) {
     return { itemId: 'goldenPipe' }
+  }
+  if (player.items.includes('turboShroom') && !player.turboBoost && distToStar >= 5) {
+    return { itemId: 'turboShroom' }
+  }
+  if (player.items.includes('starWhistle') && distToStar >= 9) {
+    return { itemId: 'starWhistle' }
+  }
+  if (player.items.includes('swapMirror') && distToStar >= 8) {
+    const closer = allPlayers
+      .filter((p) => p.id !== player.id)
+      .sort(
+        (a, b) =>
+          board.shortestDistance(a.nodeId, starNodeId, gimmick) -
+          board.shortestDistance(b.nodeId, starNodeId, gimmick),
+      )[0]
+    if (closer && board.shortestDistance(closer.nodeId, starNodeId, gimmick) + 3 < distToStar) {
+      return { itemId: 'swapMirror', targetId: closer.id }
+    }
+  }
+  if (player.items.includes('plunderChest')) {
+    const withItems = allPlayers.filter(
+      (p) => p.id !== player.id && (p.items?.length || 0) > 0,
+    )
+    if (withItems.length > 0) {
+      return { itemId: 'plunderChest', targetId: withItems[0].id }
+    }
+  }
+  if (player.items.includes('duelGlove') && player.coins >= 5) {
+    const richRival = allPlayers
+      .filter((p) => p.id !== player.id && p.coins >= 5)
+      .sort((a, b) => b.coins - a.coins)[0]
+    if (richRival) {
+      return { itemId: 'duelGlove', targetId: richRival.id }
+    }
   }
   if (player.items.includes('warpBox') && distToStar >= 10) {
     return { itemId: 'warpBox' }
@@ -362,6 +398,9 @@ export default function PartyGame({
   const [doubleSpacesActive, setDoubleSpacesActive] = useState(false)
   const [homestretchModal, setHomestretchModal] = useState(null)
   const [pendingDuel, setPendingDuel] = useState(null)
+  const [pendingVsBattle, setPendingVsBattle] = useState(null)
+  const [pendingPhantom, setPendingPhantom] = useState(null)
+  const [phantomStep, setPhantomStep] = useState('menu') // 'menu' | 'stealCoins' | 'stealStar'
 
   const [starNodeId, setStarNodeId] = useState(() => board.pickNextStarNode(null))
   const [gimmickState, setGimmickState] = useState(() =>
@@ -796,6 +835,12 @@ export default function PartyGame({
         )
         addLog(`Duel: ${winner.name} defeated ${loser.name} and claimed ${wager} coins!`)
       }
+      if (duel?.fromItem) {
+        setTimeout(() => {
+          if (mountedRef.current) setPhase('ready')
+        }, 360)
+        return
+      }
       setTimeout(() => {
         if (mountedRef.current) advanceTurn()
       }, 360)
@@ -817,11 +862,32 @@ export default function PartyGame({
       const alignment = getAlignmentForSpaceType(node.type)
       updatePlayerById(playerId, { alignment })
 
-      if (node.type === 'start' || node.type === 'shop') {
-        setStatusMessage(`${player.name} ended on ${node.label || 'Shop Space'}.`)
+      if (node.type === 'start' || node.type === 'shop' || node.type === 'phantom') {
+        setStatusMessage(
+          `${player.name} ended on ${node.label || (node.type === 'phantom' ? 'Phantom Booth' : 'Shop Space')}.`,
+        )
         setTimeout(() => {
           if (mountedRef.current) advanceTurn()
         }, 420)
+        return
+      }
+
+      if (node.type === 'vs') {
+        let collectedPot = 0
+        for (const p of playersRef.current) {
+          const ante = Math.min(10, p.coins)
+          if (ante > 0) {
+            adjustCoins(p.id, -ante)
+            collectedPot += ante
+          }
+        }
+        const totalPot = Math.max(20, collectedPot)
+        specialSpace()
+        triggerFx(nodeId, '#f97316', 24, 0.24)
+        showBanner(`VS BATTLE! Pot: ${totalPot} Coins!`, null, '#f97316', 1650)
+        addLog(`VS Space! Everyone anted into a ${totalPot}-coin pot!`)
+        setPendingVsBattle({ potCoins: totalPot })
+        setPhase('vsMinigame')
         return
       }
 
@@ -910,7 +976,7 @@ export default function PartyGame({
 
       advanceTurn()
     },
-    [addLog, adjustCoins, advanceTurn, board.nodeMap, boardId, triggerFx, updatePlayerById],
+    [addLog, adjustCoins, advanceTurn, board.nodeMap, boardId, showBanner, triggerFx, updatePlayerById],
   )
 
   const performSingleStep = useCallback(
@@ -973,6 +1039,13 @@ export default function PartyGame({
         if (board.nodeMap[nextNodeId]?.type === 'shop') {
           setPendingShop({ playerId, nodeId: nextNodeId })
           setPhase('shop')
+          return
+        }
+
+        if (board.nodeMap[nextNodeId]?.type === 'phantom') {
+          setPendingPhantom({ playerId, nodeId: nextNodeId })
+          setPhantomStep('menu')
+          setPhase('phantom')
           return
         }
 
@@ -1214,13 +1287,19 @@ export default function PartyGame({
           updatePlayerById(player.id, { cursed: false })
         }
 
+        const turboBonus = player.turboBoost ? 5 : 0
+        if (turboBonus > 0) {
+          updatePlayerById(player.id, { turboBoost: false })
+        }
+        const finalSteps = Math.max(1, total + turboBonus)
+
         addLog(
-          `${player.name} rolled ${rolls.length > 1 ? `${rolls.join(' + ')} = ${total}` : total}.`,
+          `${player.name} rolled ${rolls.length > 1 ? `${rolls.join(' + ')} = ${total}` : total}${turboBonus ? ` (+5 Turbo = ${finalSteps}!)` : ''}.`,
         )
 
         moveCtxRef.current = {
           playerId: player.id,
-          stepsLeft: Math.max(1, total),
+          stepsLeft: finalSteps,
           currentNodeId: player.nodeId,
           stepIndex: 0,
         }
@@ -1262,9 +1341,54 @@ export default function PartyGame({
         setPhase('customPick')
         return
       }
-      if (itemId === 'cursedDice' || itemId === 'coinMagnet') {
+      if (
+        itemId === 'cursedDice' ||
+        itemId === 'coinMagnet' ||
+        itemId === 'swapMirror' ||
+        itemId === 'plunderChest' ||
+        itemId === 'duelGlove'
+      ) {
+        if (itemId === 'plunderChest') {
+          const hasTarget = playersRef.current.some(
+            (p) => p.id !== activePlayer.id && (p.items?.length || 0) > 0,
+          )
+          if (!hasTarget) {
+            showBanner('No opponents have items to plunder!', itemId, '#f59e0b', 1350)
+            return
+          }
+        }
+        if (itemId === 'duelGlove') {
+          const hasTarget =
+            activePlayer.coins >= 1 &&
+            playersRef.current.some((p) => p.id !== activePlayer.id && p.coins >= 1)
+          if (!hasTarget) {
+            showBanner('Both duelists need at least 1 coin!', itemId, '#f59e0b', 1350)
+            return
+          }
+        }
         setPendingTargetItem(itemId)
         setPhase('targetPick')
+        return
+      }
+      if (itemId === 'turboShroom') {
+        if (activePlayer.turboBoost) return
+        removeOneItem(activePlayer.id, itemId)
+        updatePlayerById(activePlayer.id, { turboBoost: true })
+        itemUse()
+        showBanner(`${activePlayer.name} popped Turbo Cap (+5 next roll)!`, itemId, '#facc15', 1350)
+        addLog(`${activePlayer.name} activated Turbo Cap (+5 bonus spaces)!`)
+        return
+      }
+      if (itemId === 'starWhistle') {
+        removeOneItem(activePlayer.id, itemId)
+        const nextStar = board.pickNextStarNode(starNodeIdRef.current)
+        const nextZone = board.getZoneLabel(nextStar)
+        addLog(`${activePlayer.name} blew Star Whistle — Star moved to ${nextZone}!`)
+        triggerStarReveal({
+          nodeId: nextStar,
+          isFirst: false,
+          onDone: () => setPhase('ready'),
+        })
         return
       }
       if (itemId === 'goldenBoot') {
@@ -1317,6 +1441,7 @@ export default function PartyGame({
       showBanner,
       startRoll,
       triggerFx,
+      triggerStarReveal,
       updatePlayerById,
     ],
   )
@@ -1354,9 +1479,44 @@ export default function PartyGame({
         adjustCoins(activePlayer.id, stolen)
         showBanner(`${activePlayer.name} stole ${stolen} coins from ${target.name}!`, itemId, '#f5b82e', 1400)
         addLog(`${activePlayer.name} used Coin Magnet on ${target.name} (+${stolen} coins).`)
+      } else if (itemId === 'swapMirror') {
+        const myNode = activePlayer.nodeId
+        const theirNode = target.nodeId
+        updatePlayerById(activePlayer.id, { nodeId: theirNode })
+        updatePlayerById(target.id, { nodeId: myNode })
+        triggerFx(myNode, '#38bdf8', 22, 0.16)
+        triggerFx(theirNode, '#a855f7', 22, 0.16)
+        showBanner(`${activePlayer.name} swapped spots with ${target.name}!`, itemId, '#a855f7', 1450)
+        addLog(`${activePlayer.name} used Swap Mirror with ${target.name}!`)
+      } else if (itemId === 'plunderChest') {
+        if (target.items.length > 0) {
+          const stolenIdx = Math.floor(Math.random() * target.items.length)
+          const stolenId = target.items[stolenIdx]
+          removeOneItem(target.id, stolenId)
+          awardItemOrOverflow(activePlayer.id, stolenId, `Plundered from ${target.name}`)
+        }
+      } else if (itemId === 'duelGlove') {
+        setPendingDuel({
+          attackerId: activePlayer.id,
+          defenderId: target.id,
+          nodeId: activePlayer.nodeId,
+          fromItem: true,
+        })
+        setPhase('duel')
+        return
       }
     },
-    [activePlayer, addLog, adjustCoins, pendingTargetItem, removeOneItem, showBanner, updatePlayerById],
+    [
+      activePlayer,
+      addLog,
+      adjustCoins,
+      awardItemOrOverflow,
+      pendingTargetItem,
+      removeOneItem,
+      showBanner,
+      triggerFx,
+      updatePlayerById,
+    ],
   )
 
   // Star Purchase Handler
@@ -1453,6 +1613,149 @@ export default function PartyGame({
       if (mountedRef.current) continueMovementRef.current?.()
     }, 240)
   }, [])
+
+  // Phantom Booth Handlers (Steal Coins Free / Steal Star 50 Coins / Skip)
+  const handlePhantomSkip = useCallback(() => {
+    setPendingPhantom(null)
+    setPhantomStep('menu')
+    setPhase('moving')
+    setTimeout(() => {
+      if (mountedRef.current) continueMovementRef.current?.()
+    }, 240)
+  }, [])
+
+  const handlePhantomStealCoins = useCallback(
+    (targetId) => {
+      const booth = pendingPhantom
+      setPendingPhantom(null)
+      setPhantomStep('menu')
+      if (!booth) return
+      const actor = playersRef.current.find((p) => p.id === booth.playerId)
+      const target = playersRef.current.find((p) => p.id === targetId)
+      if (actor && target && target.coins > 0) {
+        const rawSteal = 5 + Math.floor(Math.random() * 6) // 5..10 coins
+        const stolen = Math.min(rawSteal, target.coins)
+        adjustCoins(target.id, -stolen)
+        adjustCoins(actor.id, stolen)
+        triggerFx(target.nodeId, '#8b5cf6', 24, 0.2)
+        showBanner(
+          `Phantom stole ${stolen} coins from ${target.name} for ${actor.name}!`,
+          null,
+          '#8b5cf6',
+          1550,
+        )
+        addLog(`Phantom Booth: ${actor.name} stole ${stolen} coins from ${target.name}!`)
+      }
+      setPhase('moving')
+      setTimeout(() => {
+        if (mountedRef.current) continueMovementRef.current?.()
+      }, 360)
+    },
+    [addLog, adjustCoins, pendingPhantom, showBanner, triggerFx],
+  )
+
+  const handlePhantomStealStar = useCallback(
+    (targetId) => {
+      const booth = pendingPhantom
+      setPendingPhantom(null)
+      setPhantomStep('menu')
+      if (!booth) return
+      const actor = playersRef.current.find((p) => p.id === booth.playerId)
+      const target = playersRef.current.find((p) => p.id === targetId)
+      if (actor && target && actor.coins >= 50 && target.stars >= 1) {
+        adjustCoins(actor.id, -50)
+        updatePlayerById(target.id, (p) => ({ ...p, stars: Math.max(0, p.stars - 1) }))
+        updatePlayerById(actor.id, (p) => ({ ...p, stars: p.stars + 1 }))
+        ladderClimb()
+        triggerFx(target.nodeId, '#8b5cf6', 28, 0.3)
+        triggerFx(actor.nodeId, '#facc15', 28, 0.25)
+        showBanner(
+          `PHANTOM HEIST! ${actor.name} stole a Star from ${target.name}!`,
+          null,
+          '#facc15',
+          1850,
+        )
+        addLog(`Phantom Booth: ${actor.name} paid 50 coins to steal a Star from ${target.name}!`)
+        triggerStandingsFlash('Star Stolen! Updated Standings', () => {
+          setPhase('moving')
+          continueMovementRef.current?.()
+        })
+        return
+      }
+      setPhase('moving')
+      setTimeout(() => {
+        if (mountedRef.current) continueMovementRef.current?.()
+      }, 320)
+    },
+    [addLog, adjustCoins, pendingPhantom, showBanner, triggerFx, triggerStandingsFlash, updatePlayerById],
+  )
+
+  // Smart CPU AI for Phantom Booth
+  useEffect(() => {
+    if (phase !== 'phantom' || !pendingPhantom) return undefined
+    const actor = playersRef.current.find((p) => p.id === pendingPhantom.playerId)
+    if (!actor || actor.type !== 'cpu') return undefined
+
+    const rivals = playersRef.current.filter((p) => p.id !== actor.id)
+    const starLeader = [...rivals]
+      .filter((p) => p.stars >= 1)
+      .sort((a, b) => b.stars - a.stars || b.coins - a.coins)[0]
+    const coinLeader = [...rivals]
+      .filter((p) => p.coins >= 1)
+      .sort((a, b) => b.coins - a.coins)[0]
+
+    const t = setTimeout(() => {
+      if (!mountedRef.current) return
+      if (actor.coins >= 50 && starLeader) {
+        handlePhantomStealStar(starLeader.id)
+      } else if (coinLeader) {
+        handlePhantomStealCoins(coinLeader.id)
+      } else {
+        handlePhantomSkip()
+      }
+    }, 820)
+    return () => clearTimeout(t)
+  }, [handlePhantomSkip, handlePhantomStealCoins, handlePhantomStealStar, pendingPhantom, phase])
+
+  // VS Space Mid-Turn Minigame Complete (70 / 20 / 10 / 0 Pot)
+  const handleVsMinigameComplete = useCallback(
+    (payoutMap, podiumRows, playedGame) => {
+      const pot = pendingVsBattle?.potCoins || 0
+      setPendingVsBattle(null)
+      if (playedGame?.id) {
+        setLastMinigameId(playedGame.id)
+      }
+      const winnerIds = new Set(
+        (podiumRows || []).filter((r) => r.rank === 1).map((r) => r.playerId),
+      )
+
+      setPlayers((prev) => {
+        const next = prev.map((p) => {
+          const bonus = payoutMap[p.id] || 0
+          const newCoins = p.coins + bonus
+          const newWins = (p.stats?.minigameWins || 0) + (winnerIds.has(p.id) ? 1 : 0)
+          return {
+            ...p,
+            coins: newCoins,
+            stats: {
+              ...(p.stats || { maxCoins: STARTING_COINS, minigameWins: 0, eventSpaces: 0 }),
+              maxCoins: Math.max(p.stats?.maxCoins ?? STARTING_COINS, newCoins),
+              minigameWins: newWins,
+            },
+          }
+        })
+        playersRef.current = next
+        return next
+      })
+
+      const firstName = podiumRows?.[0]?.name || 'Winner'
+      addLog(`VS Battle (${pot}🪙 pot): ${firstName} took the 70% top prize!`)
+      triggerStandingsFlash('VS Battle Results', () => {
+        advanceTurn()
+      })
+    },
+    [addLog, advanceTurn, pendingVsBattle?.potCoins, triggerStandingsFlash],
+  )
 
   // Roulette Wheel Complete (Lucky / Unlucky)
   const handleRouletteComplete = useCallback(
@@ -1725,7 +2028,7 @@ export default function PartyGame({
       snakeSlide()
       if (outcome.type === 'coins') {
         adjustCoins(player.id, outcome.amount)
-        addLog(`Bowser took ${Math.abs(outcome.amount)} coins from ${player.name}!`)
+        addLog(`Chaos took ${Math.abs(outcome.amount)} coins from ${player.name}!`)
       } else if (outcome.type === 'revolution') {
         const total = playersRef.current.reduce((s, p) => s + p.coins, 0)
         const split = Math.floor(total / playersRef.current.length)
@@ -1734,7 +2037,7 @@ export default function PartyGame({
           playersRef.current = next
           return next
         })
-        addLog(`Bowser Revolution! Everyone now has ${split} coins.`)
+        addLog(`Chaos Split! Everyone now has ${split} coins.`)
       } else if (outcome.type === 'charity') {
         const ranked = rankPartyPlayers(playersRef.current)
         const lastPlayer = ranked[ranked.length - 1]
@@ -1748,10 +2051,10 @@ export default function PartyGame({
         if (player.items.length > 0) {
           const lostId = player.items[0]
           removeOneItem(player.id, lostId)
-          addLog(`Bowser stole ${SHOP_ITEMS[lostId]?.name} from ${player.name}!`)
+          addLog(`Chaos burned ${SHOP_ITEMS[lostId]?.name} from ${player.name}!`)
         } else {
           adjustCoins(player.id, outcome.fallbackCoins ?? -5)
-          addLog(`Bowser took ${Math.abs(outcome.fallbackCoins ?? -5)} coins from ${player.name}!`)
+          addLog(`Chaos took ${Math.abs(outcome.fallbackCoins ?? -5)} coins from ${player.name}!`)
         }
       }
       setTimeout(() => {
@@ -1850,7 +2153,7 @@ export default function PartyGame({
         ) {
           homestretchTriggeredRef.current = true
           const ranked = rankPartyPlayers(playersRef.current)
-          // Mario Party comeback drama: pick 2nd or 3rd/trailing player
+          // Comeback drama: pick 2nd or 3rd/trailing player
           const pickIdx = Math.min(ranked.length - 1, Math.max(1, ranked.length - 2))
           const predictedPlayer = ranked[pickIdx] || ranked[0]
 
@@ -2035,6 +2338,43 @@ export default function PartyGame({
           triggerFx(destId, '#facc15', 26, 0.2)
           showBanner(`${activePlayer.name} used Golden Pipe!`, itemId, '#facc15', 1200)
           addLog(`${activePlayer.name} used Golden Pipe to warp right next to the Star!`)
+        } else if (itemId === 'turboShroom') {
+          updatePlayerById(activePlayer.id, { turboBoost: true })
+          showBanner(`${activePlayer.name} popped Turbo Cap (+5)!`, itemId, '#facc15', 1100)
+        } else if (itemId === 'starWhistle') {
+          const nextStar = board.pickNextStarNode(starNodeIdRef.current)
+          triggerStarReveal({
+            nodeId: nextStar,
+            isFirst: false,
+            onDone: () => setPhase('ready'),
+          })
+          return
+        } else if (itemId === 'swapMirror' && targetId) {
+          const target = playersRef.current.find((p) => p.id === targetId)
+          if (target) {
+            const myNode = activePlayer.nodeId
+            updatePlayerById(activePlayer.id, { nodeId: target.nodeId })
+            updatePlayerById(target.id, { nodeId: myNode })
+            triggerFx(myNode, '#38bdf8', 20, 0.15)
+            triggerFx(target.nodeId, '#a855f7', 20, 0.15)
+            showBanner(`${activePlayer.name} swapped spots with ${target.name}!`, itemId, '#a855f7', 1150)
+          }
+        } else if (itemId === 'plunderChest' && targetId) {
+          const target = playersRef.current.find((p) => p.id === targetId)
+          if (target && target.items.length > 0) {
+            const stolenId = target.items[0]
+            removeOneItem(target.id, stolenId)
+            awardItemOrOverflow(activePlayer.id, stolenId, `Plundered from ${target.name}`)
+          }
+        } else if (itemId === 'duelGlove' && targetId) {
+          setPendingDuel({
+            attackerId: activePlayer.id,
+            defenderId: targetId,
+            nodeId: activePlayer.nodeId,
+            fromItem: true,
+          })
+          setPhase('duel')
+          return
         }
       }
       startRoll(activePlayer, { diceCount: 1 })
@@ -2044,6 +2384,7 @@ export default function PartyGame({
     activePlayer,
     addLog,
     adjustCoins,
+    awardItemOrOverflow,
     board,
     getNodeBeforeStar,
     phase,
@@ -2051,6 +2392,7 @@ export default function PartyGame({
     showBanner,
     startRoll,
     triggerFx,
+    triggerStarReveal,
     updatePlayerById,
   ])
 
@@ -2122,6 +2464,9 @@ export default function PartyGame({
     setDoubleSpacesActive(false)
     setHomestretchModal(null)
     setPendingDuel(null)
+    setPendingVsBattle(null)
+    setPendingPhantom(null)
+    setPhantomStep('menu')
     const fresh = createInitialPlayers(playerConfigs)
     setPlayers(fresh)
     playersRef.current = fresh
@@ -2141,6 +2486,14 @@ export default function PartyGame({
   }
 
   const finalStandings = useMemo(() => rankPartyPlayers(players), [players])
+  const liveRankById = useMemo(() => {
+    const labels = ['1st', '2nd', '3rd', '4th']
+    const map = {}
+    finalStandings.forEach((p, idx) => {
+      map[p.id] = labels[idx] || `${idx + 1}th`
+    })
+    return map
+  }, [finalStandings])
   const starZoneLabel = board.getZoneLabel(starNodeId)
   const activeDistToStar = activePlayer
     ? board.shortestDistance(activePlayer.nodeId, starNodeId, gimmickState)
@@ -2158,8 +2511,8 @@ export default function PartyGame({
           : cameraMode
 
   return (
-    <div className="game-screen">
-      <header className="game-topbar">
+    <div className="game-screen party-console-screen">
+      <header className="game-topbar party-topbar">
         <div className="topbar-left">
           <button
             type="button"
@@ -2242,9 +2595,103 @@ export default function PartyGame({
         </div>
       </header>
 
-      <div className="game-layout">
-        <div className="board-stage">
-          <div className="board-3d-frame">
+      <div className="party-console-body">
+        {/* 4 Floating Corner Player Cards (Desktop: 4 corners over 3D stage; Mobile <=640px: 2x2 grid above stage) */}
+        <div className="corner-hud-grid" aria-label="Player standings">
+          {players.map((p, idx) => {
+            const isTurn = idx === currentPlayerIdx
+            const pops = coinPopups.filter((c) => c.playerId === p.id)
+            const rankLabel = liveRankById[p.id] || `${idx + 1}th`
+            return (
+              <div
+                key={p.id}
+                className={`corner-player-card corner-player-card--${idx} ${isTurn ? 'is-active' : ''}`}
+                style={{ '--player-accent': p.color }}
+              >
+                <div className="corner-card-top">
+                  <span className={`corner-rank-badge corner-rank-badge--${rankLabel}`}>
+                    {rankLabel}
+                  </span>
+                  <span
+                    className="corner-avatar"
+                    style={{ backgroundColor: p.color }}
+                    aria-hidden="true"
+                  >
+                    {p.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="corner-player-name">
+                    {p.name}
+                    <span
+                      className={`align-dot align-dot--${p.alignment}`}
+                      title={
+                        p.alignment === 'bad'
+                          ? 'Red / Bad space team'
+                          : 'Blue / Good space team'
+                      }
+                    />
+                  </span>
+                  {p.type === 'cpu' && <span className="cpu-tag">CPU</span>}
+                </div>
+
+                <div className="corner-card-stats">
+                  <span className="hud-star-pill tabular">
+                    <StarIcon size={12} />
+                    {p.stars}
+                  </span>
+                  <span className="hud-coin-pill tabular">
+                    <CoinIcon size={13} />
+                    {p.coins}
+                  </span>
+                  <span className="hud-tile-tag tabular">
+                    {board.getShortZone(p.nodeId)}
+                  </span>
+                </div>
+
+                <div className="corner-card-bottom">
+                  <div className="corner-item-slots">
+                    {[0, 1, 2].map((slotIdx) => {
+                      const itemId = p.items[slotIdx]
+                      return (
+                        <span
+                          key={slotIdx}
+                          className={`corner-item-slot ${itemId ? 'has-item' : ''}`}
+                          title={itemId ? SHOP_ITEMS[itemId]?.name : 'Empty slot'}
+                        >
+                          {itemId ? <ItemIcon itemId={itemId} size={12} /> : null}
+                        </span>
+                      )
+                    })}
+                  </div>
+
+                  <div className="corner-status-pills">
+                    {p.turboBoost && (
+                      <span className="mini-status mini-status--turbo">+5</span>
+                    )}
+                    {p.goldenBoot && (
+                      <span className="mini-status mini-status--boot">2×</span>
+                    )}
+                    {p.cursed && (
+                      <span className="mini-status mini-status--curse">CURSED</span>
+                    )}
+                  </div>
+                </div>
+
+                {pops.map((pop) => (
+                  <span
+                    key={pop.id}
+                    className={`coin-float ${pop.delta > 0 ? 'coin-float--pos' : 'coin-float--neg'} tabular`}
+                  >
+                    {pop.delta > 0 ? `+${pop.delta}` : pop.delta}
+                  </span>
+                ))}
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Full-Bleed 3D Stage */}
+        <div className="board-stage party-stage-full">
+          <div className="board-3d-frame board-3d-frame--full">
             <PartyBoard3D
               boardId={boardId}
               players={players}
@@ -2257,6 +2704,22 @@ export default function PartyGame({
               boardCoins={boardCoins}
               fxEvent={fxEvent}
             />
+          </div>
+
+          {/* Slim Non-Blocking Top-Center Board Narration Toast */}
+          <div className="party-toast-pill" role="status" aria-live="polite">
+            <span
+              className="player-dot"
+              style={{ backgroundColor: activePlayer?.color }}
+            />
+            <span className="party-toast-text">
+              {statusMessage || activityLog[0]}
+            </span>
+            {phase === 'ready' && (
+              <span className="party-toast-dist tabular">
+                {activeDistToStar} to ★
+              </span>
+            )}
           </div>
 
           {itemBanner && (
@@ -2458,7 +2921,7 @@ export default function PartyGame({
             </div>
           )}
 
-          {/* Mario Party Jamboree On-Screen Turn / Player Banner */}
+          {/* On-Screen Turn / Player Banner */}
           {centerBanner && (
             <div
               key={centerBanner.id}
@@ -2544,179 +3007,53 @@ export default function PartyGame({
               </div>
             </div>
           )}
-        </div>
-
-        <aside className="hud-sidebar">
-          <div className="hud-card turn-card">
-            <div className="turn-card-head">
-              <span
-                className="player-dot"
-                style={{ backgroundColor: activePlayer?.color }}
-              />
-              <div className="turn-card-meta">
-                <strong>{activePlayer?.name}</strong>
-                <span className="turn-sub tabular">
-                  {activeDistToStar} spaces to ★
+          {/* Floating Bottom-Center 3-Option Turn Action Dock */}
+          {phase === 'ready' && activePlayer?.type === 'human' && !isViewingMap && (
+            <div className="party-turn-dock" role="group" aria-label="Turn actions">
+              <button
+                type="button"
+                className="btn btn-primary party-dock-btn party-dock-btn--roll"
+                onClick={() => startRoll(activePlayer, { diceCount: 1 })}
+              >
+                <DiceIcon size={19} />
+                <span>
+                  {activePlayer.cursed
+                    ? 'Roll (1–3)'
+                    : activePlayer.turboBoost
+                      ? 'Roll (+5!)'
+                      : 'Roll'}
                 </span>
-              </div>
-              <span className="turn-type-pill">
-                {activePlayer?.type === 'cpu' ? 'CPU' : 'YOUR TURN'}
-              </span>
+              </button>
+
+              <button
+                type="button"
+                className={`btn turn-action-btn turn-action-btn--items party-dock-btn ${activeItemCount === 0 ? 'is-empty' : ''}`}
+                disabled={activeItemCount === 0}
+                title={
+                  activeItemCount === 0
+                    ? 'Your item bag is empty (0/3)'
+                    : 'Inspect and use an item'
+                }
+                onClick={() => setShowItemBag(true)}
+              >
+                <ShopIcon size={16} />
+                <span>Items</span>
+                <em className="turn-action-count tabular">
+                  {activeItemCount}/{MAX_ITEMS_PER_PLAYER}
+                </em>
+              </button>
+
+              <button
+                type="button"
+                className="btn turn-action-btn turn-action-btn--map party-dock-btn"
+                onClick={() => setIsViewingMap(true)}
+              >
+                <CameraIcon size={16} />
+                <span>View Map</span>
+              </button>
             </div>
-
-            <p className="status-line">{statusMessage}</p>
-
-            {phase === 'ready' && activePlayer?.type === 'human' && (
-              isViewingMap ? (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-roll"
-                  onClick={() => setIsViewingMap(false)}
-                >
-                  <CameraIcon size={18} />
-                  <span>Back to My Turn</span>
-                </button>
-              ) : (
-                <div className="turn-action-menu" role="group" aria-label="Turn actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-roll turn-action-roll"
-                    onClick={() => startRoll(activePlayer, { diceCount: 1 })}
-                  >
-                    <DiceIcon size={19} />
-                    <span>
-                      {activePlayer.cursed ? 'Roll Cursed (1–3)' : 'Roll'}
-                    </span>
-                  </button>
-
-                  <div className="turn-action-secondary-row">
-                    <button
-                      type="button"
-                      className={`btn turn-action-btn turn-action-btn--items ${activeItemCount === 0 ? 'is-empty' : ''}`}
-                      disabled={activeItemCount === 0}
-                      title={
-                        activeItemCount === 0
-                          ? 'Your item bag is empty (0/3)'
-                          : 'Inspect and use an item'
-                      }
-                      onClick={() => setShowItemBag(true)}
-                    >
-                      <ShopIcon size={16} />
-                      <span>Items</span>
-                      <em className="turn-action-count tabular">
-                        {activeItemCount}/{MAX_ITEMS_PER_PLAYER}
-                      </em>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn turn-action-btn turn-action-btn--map"
-                      onClick={() => setIsViewingMap(true)}
-                    >
-                      <CameraIcon size={16} />
-                      <span>View Map</span>
-                    </button>
-                  </div>
-
-                  {activeItemCount === 0 && (
-                    <span className="turn-action-hint">
-                      Bag empty (0/{MAX_ITEMS_PER_PLAYER}) — visit a Shop or Item Space!
-                    </span>
-                  )}
-                </div>
-              )
-            )}
-          </div>
-
-          <div className="hud-card players-card">
-            <div className="hud-card-title">Standings</div>
-            <div className="player-hud-list">
-              {players.map((p, idx) => {
-                const isTurn = idx === currentPlayerIdx
-                const grouped = groupOwnedItems(p.items)
-                const pops = coinPopups.filter((c) => c.playerId === p.id)
-                return (
-                  <div
-                    key={p.id}
-                    className={`player-hud-row ${isTurn ? 'is-active' : ''}`}
-                  >
-                    <div className="player-hud-top">
-                      <span
-                        className="player-dot"
-                        style={{ backgroundColor: p.color }}
-                      />
-                      <span className="player-hud-name">
-                        {p.name}
-                        <span
-                          className={`align-dot align-dot--${p.alignment}`}
-                          title={
-                            p.alignment === 'bad'
-                              ? 'Red / Bad space team'
-                              : 'Blue / Good space team'
-                          }
-                        />
-                      </span>
-                      <span className="hud-star-pill tabular">
-                        <StarIcon size={12} />
-                        {p.stars}
-                      </span>
-                      <span className="hud-coin-pill tabular">
-                        <CoinIcon size={13} />
-                        {p.coins}
-                      </span>
-                    </div>
-
-                    <div className="player-hud-bottom">
-                      <div className="hud-item-strip">
-                        {grouped.map(({ id, count }) => (
-                          <span
-                            key={id}
-                            className="hud-mini-item"
-                            title={SHOP_ITEMS[id]?.name}
-                          >
-                            <ItemIcon itemId={id} size={12} />
-                            {count > 1 && <span>×{count}</span>}
-                          </span>
-                        ))}
-                        {p.cursed && (
-                          <span className="mini-status mini-status--curse">
-                            1–3
-                          </span>
-                        )}
-                        {p.goldenBoot && (
-                          <span className="mini-status mini-status--boot">
-                            2×
-                          </span>
-                        )}
-                      </div>
-                      <span className="hud-tile-tag tabular">
-                        {board.getShortZone(p.nodeId)}
-                      </span>
-                    </div>
-
-                    {pops.map((pop) => (
-                      <span
-                        key={pop.id}
-                        className={`coin-float ${pop.delta > 0 ? 'coin-float--pos' : 'coin-float--neg'} tabular`}
-                      >
-                        {pop.delta > 0 ? `+${pop.delta}` : pop.delta}
-                      </span>
-                    ))}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-
-          <div className="hud-card log-card">
-            <div className="hud-card-title">Board Feed</div>
-            <ul className="log-list">
-              {activityLog.map((line, i) => (
-                <li key={i}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        </aside>
+          )}
+        </div>
       </div>
 
       {/* 3D Dice Overlay */}
@@ -2830,7 +3167,16 @@ export default function PartyGame({
             <p className="modal-desc">Select an opponent:</p>
             <div className="target-pick-list">
               {players
-                .filter((p) => p.id !== activePlayer?.id)
+                .filter((p) => {
+                  if (p.id === activePlayer?.id) return false
+                  if (pendingTargetItem === 'plunderChest') {
+                    return (p.items?.length || 0) > 0
+                  }
+                  if (pendingTargetItem === 'duelGlove') {
+                    return p.coins >= 1
+                  }
+                  return true
+                })
                 .map((rival) => (
                   <button
                     key={rival.id}
@@ -2845,6 +3191,9 @@ export default function PartyGame({
                     <span>{rival.name}</span>
                     <span className="tabular">
                       ★{rival.stars} · {rival.coins}🪙
+                      {pendingTargetItem === 'plunderChest'
+                        ? ` · ${rival.items.length} bag`
+                        : ''}
                     </span>
                   </button>
                 ))}
@@ -3007,7 +3356,143 @@ export default function PartyGame({
         />
       )}
 
-      {/* Event / Bowser Space Modal */}
+      {/* Phantom Booth Modal (Steal Coins Free / Steal Star 50 Coins) */}
+      {phase === 'phantom' && pendingPhantom && (() => {
+        const actor = players.find((p) => p.id === pendingPhantom.playerId)
+        if (!actor) return null
+        const rivals = players.filter((p) => p.id !== actor.id)
+        const coinRivals = rivals.filter((p) => p.coins > 0)
+        const starRivals = rivals.filter((p) => p.stars > 0)
+        const canStealStar = actor.coins >= 50 && starRivals.length > 0
+
+        return (
+          <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Phantom Booth">
+            <div className="modal-card modal-card--phantom">
+              <div className="modal-header">
+                <span className="modal-badge modal-badge--phantom">
+                  <PhantomIcon size={14} />
+                  <span>Phantom Booth</span>
+                </span>
+                <span className="coin-pill tabular">
+                  <CoinIcon size={13} />
+                  <span>{actor.coins}</span>
+                </span>
+              </div>
+
+              {actor.type === 'cpu' ? (
+                <>
+                  <h3 className="modal-title">Phantom is plotting…</h3>
+                  <p className="modal-desc">
+                    {actor.name} is making a sneaky deal at the Phantom Booth!
+                  </p>
+                </>
+              ) : phantomStep === 'menu' ? (
+                <>
+                  <h3 className="modal-title">Make a Phantom Deal!</h3>
+                  <p className="modal-desc">
+                    Hire the Phantom to swipe coins for free, or pay 50 coins to steal a Golden Star!
+                  </p>
+                  <div className="phantom-option-list">
+                    <button
+                      type="button"
+                      className="homestretch-twist-btn"
+                      disabled={coinRivals.length === 0}
+                      onClick={() => setPhantomStep('stealCoins')}
+                    >
+                      <div className="homestretch-twist-head">
+                        <strong>Steal Coins (5–10🪙)</strong>
+                        <span className="homestretch-twist-pill">FREE</span>
+                      </div>
+                      <p>Pick a rival and swipe 5–10 coins from their stash.</p>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="homestretch-twist-btn"
+                      disabled={!canStealStar}
+                      onClick={() => setPhantomStep('stealStar')}
+                    >
+                      <div className="homestretch-twist-head">
+                        <strong>Steal a Golden Star!</strong>
+                        <span className="homestretch-twist-pill">50 COINS</span>
+                      </div>
+                      <p>
+                        {starRivals.length === 0
+                          ? 'No rival owns a Star yet.'
+                          : actor.coins < 50
+                            ? `Need ${50 - actor.coins} more coins to hire a Star Heist.`
+                            : 'Steal 1 Golden Star straight from a chosen rival!'}
+                      </p>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={handlePhantomSkip}
+                  >
+                    Pass / Skip
+                  </button>
+                </>
+              ) : (
+                <>
+                  <h3 className="modal-title">
+                    {phantomStep === 'stealStar'
+                      ? 'Steal a Star (50 Coins)'
+                      : 'Steal Coins (Free)'}
+                  </h3>
+                  <p className="modal-desc">Choose your target:</p>
+                  <div className="target-pick-list">
+                    {(phantomStep === 'stealStar' ? starRivals : coinRivals).map((rival) => (
+                      <button
+                        key={rival.id}
+                        type="button"
+                        className="btn btn-secondary target-pick-btn"
+                        onClick={() =>
+                          phantomStep === 'stealStar'
+                            ? handlePhantomStealStar(rival.id)
+                            : handlePhantomStealCoins(rival.id)
+                        }
+                      >
+                        <span
+                          className="player-dot"
+                          style={{ backgroundColor: rival.color }}
+                        />
+                        <span>{rival.name}</span>
+                        <span className="tabular">
+                          ★{rival.stars} · {rival.coins}🪙
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setPhantomStep('menu')}
+                  >
+                    Back
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )
+      })()}
+
+      {/* VS Space Immediate 4P FFA Minigame (70/20/10/0 Pot) */}
+      {phase === 'vsMinigame' && pendingVsBattle && (
+        <MinigameHost
+          round={round}
+          players={players}
+          mode="party"
+          pack={minigamePack}
+          matchup={{ category: 'ffa', label: `VS BATTLE · ${pendingVsBattle.potCoins}🪙 POT` }}
+          lastMinigameId={lastMinigameId}
+          potCoins={pendingVsBattle.potCoins}
+          onComplete={handleVsMinigameComplete}
+        />
+      )}
+
+      {/* Event / Chaos Space Modal */}
       {phase === 'eventModal' && pendingSpaceEvent && (
         <SpaceEventModal
           event={pendingSpaceEvent}

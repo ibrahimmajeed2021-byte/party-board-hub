@@ -78,10 +78,24 @@ export const SPACE_META = {
   },
   bowser: {
     type: 'bowser',
-    label: 'Bowser Space',
-    shortLabel: 'BOWSER',
+    label: 'Chaos Space',
+    shortLabel: 'CHAOS',
     icon: '🔥',
-    description: 'Bowser appears with a nasty penalty!',
+    description: 'Chaos erupts with a wild hazard penalty!',
+  },
+  vs: {
+    type: 'vs',
+    label: 'VS Space',
+    shortLabel: 'VS',
+    icon: '⚔️',
+    description: 'Everyone antes into a shared coin pot for an instant 4P showdown!',
+  },
+  phantom: {
+    type: 'phantom',
+    label: 'Phantom Booth',
+    shortLabel: 'PHANTOM',
+    icon: '👻',
+    description: 'Hire the Phantom to steal coins for free — or steal a Star for 50 coins!',
   },
 }
 
@@ -240,15 +254,15 @@ export const SPECIAL_OUTCOMES = {
   bowser: [
     {
       id: 'bowser_lose_10',
-      title: 'Bowser Tax (-10 Coins)',
-      description: 'Bowser roars and demands 10 coins!',
+      title: 'Chaos Tax (-10 Coins)',
+      description: 'Chaos erupts and demands 10 coins!',
       icon: '🔥💸',
       weight: 35,
       effect: { kind: 'coins', amount: -10 },
     },
     {
       id: 'bowser_revolution',
-      title: 'Bowser Revolution!',
+      title: 'Chaos Split!',
       description: 'Everyone pools their coins and splits them equally!',
       icon: '⚖️🔥',
       weight: 25,
@@ -256,7 +270,7 @@ export const SPECIAL_OUTCOMES = {
     },
     {
       id: 'bowser_charity',
-      title: 'Bowser Charity!',
+      title: 'Chaos Charity!',
       description: 'Give 5 coins to the player currently in last place.',
       icon: '🎁🔥',
       weight: 20,
@@ -264,7 +278,7 @@ export const SPECIAL_OUTCOMES = {
     },
     {
       id: 'bowser_burn_item',
-      title: 'Bowser Burns an Item!',
+      title: 'Chaos Burns an Item!',
       description: 'Lose 1 random item (or 5 coins if you have none).',
       icon: '🔥🎒',
       weight: 20,

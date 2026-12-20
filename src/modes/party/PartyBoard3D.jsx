@@ -23,10 +23,20 @@ const PARTY_TILE_THEME = {
   unlucky: { bg: '#F59E0B', accent: '#FDE68A', tag: 'OOPS' },
   event: { bg: '#8B5CF6', accent: '#DDD6FE', tag: 'EVENT' },
   chanceTime: { bg: '#EC4899', accent: '#FBCFE8', tag: 'CHANCE' },
-  bowser: { bg: '#DC2626', accent: '#FCA5A5', tag: 'BOWSER' },
+  bowser: { bg: '#DC2626', accent: '#FCA5A5', tag: 'CHAOS' },
+  vs: { bg: '#F97316', accent: '#FEF08A', tag: 'VS' },
+  phantom: { bg: '#6D28D9', accent: '#DDD6FE', tag: 'PHANTOM' },
 }
 
-const BEACON_TYPES = new Set(['shop', 'item', 'event', 'chanceTime', 'bowser'])
+const BEACON_TYPES = new Set([
+  'shop',
+  'item',
+  'event',
+  'chanceTime',
+  'bowser',
+  'vs',
+  'phantom',
+])
 
 function nodeToWorld(board, nodeId) {
   const n = board.nodeMap[nodeId] || board.nodes[0]

@@ -47,18 +47,18 @@ export const GILDED_EXPRESS_NODES = [
   { id: 15, x: 5.6, y: CAR_Y, z: -2.2, car: 'engine', type: 'bowser', next: [16] },
 
   // ===== RETURN AISLE: ENGINE -> LOUNGE -> CABOOSE =====
-  { id: 16, x: 2.6, y: CAR_Y, z: -2.2, car: 'lounge', type: 'blue', next: [17] },
+  { id: 16, x: 2.6, y: CAR_Y, z: -2.2, car: 'lounge', type: 'vs', next: [17] },
   { id: 17, x: 0.8, y: CAR_Y, z: -2.2, car: 'lounge', type: 'unlucky', next: [18] },
   { id: 18, x: -1.0, y: CAR_Y, z: -2.2, car: 'lounge', type: 'shop', starSpot: true, next: [19] },
   { id: 19, x: -2.8, y: CAR_Y, z: -2.2, car: 'lounge', type: 'event', next: [20] },
 
   // ===== CABOOSE RETURN =====
-  { id: 20, x: -5.6, y: CAR_Y, z: -2.2, car: 'caboose', type: 'blue', next: [21] },
+  { id: 20, x: -5.6, y: CAR_Y, z: -2.2, car: 'caboose', type: 'phantom', next: [21] },
   { id: 21, x: -7.4, y: CAR_Y, z: -2.2, car: 'caboose', type: 'red', next: [22] },
   { id: 22, x: -9.2, y: CAR_Y, z: -2.0, car: 'caboose', type: 'chanceTime', next: [23] },
   { id: 23, x: -10.2, y: CAR_Y, z: -0.2, car: 'caboose', type: 'item', next: [0] },
   { id: 24, x: -7.4, y: CAR_Y, z: 0.0, car: 'caboose', type: 'lucky', next: [21] },
-  { id: 25, x: -1.0, y: CAR_Y, z: 0.0, car: 'lounge', type: 'blue', starSpot: true, next: [6] },
+  { id: 25, x: -1.0, y: CAR_Y, z: 0.0, car: 'lounge', type: 'vs', starSpot: true, next: [6] },
 ]
 
 export const GILDED_NODE_MAP = Object.fromEntries(

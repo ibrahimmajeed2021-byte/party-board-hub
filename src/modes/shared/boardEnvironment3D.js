@@ -188,7 +188,7 @@ export function createRichTileTexture({
     }
   }
 
-  // Warning chevrons on Unlucky / Bowser
+  // Warning chevrons on Unlucky / Chaos
   if (tileType === 'unlucky' || tileType === 'bowser') {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)'
     ctx.lineWidth = 9 * s
@@ -197,6 +197,26 @@ export function createRichTileTexture({
     ctx.lineTo(128 * s, 194 * s)
     ctx.lineTo(216 * s, 218 * s)
     ctx.stroke()
+  }
+
+  // Crossed battle slash on VS Space
+  if (tileType === 'vs') {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)'
+    ctx.lineWidth = 10 * s
+    ctx.beginPath()
+    ctx.moveTo(46 * s, 52 * s)
+    ctx.lineTo(210 * s, 210 * s)
+    ctx.moveTo(210 * s, 52 * s)
+    ctx.lineTo(46 * s, 210 * s)
+    ctx.stroke()
+  }
+
+  // Spooky-cute glowing halo on Phantom Booth
+  if (tileType === 'phantom') {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
+    ctx.beginPath()
+    ctx.arc(128 * s, 136 * s, 68 * s, 0, Math.PI * 2)
+    ctx.fill()
   }
 
   // Crisp coin ring emblem on Blue / Red
@@ -345,6 +365,41 @@ export function createMiniTileProp(tileType, worldPos, boardTopY, scale = 1) {
     )
     crown.rotation.x = Math.PI / 2
     group.add(crown)
+    created = true
+  } else if (tileType === 'vs') {
+    const gem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.22 * scale, 0),
+      new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        emissive: 0xea580c,
+        emissiveIntensity: 0.65,
+        roughness: 0.2,
+        metalness: 0.55,
+      }),
+    )
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.28 * scale, 0.035 * scale, 8, 18),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+    )
+    ring.rotation.x = Math.PI / 3
+    group.add(gem, ring)
+    created = true
+  } else if (tileType === 'phantom') {
+    const orb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.2 * scale, 12, 10),
+      new THREE.MeshStandardMaterial({
+        color: 0xc4b5fd,
+        emissive: 0x7c3aed,
+        emissiveIntensity: 0.85,
+        roughness: 0.18,
+      }),
+    )
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.27 * scale, 0.032 * scale, 8, 18),
+      new THREE.MeshBasicMaterial({ color: 0xe9d5ff }),
+    )
+    halo.rotation.x = Math.PI / 2
+    group.add(orb, halo)
     created = true
   } else if (tileType === 'finish') {
     const star = new THREE.Mesh(

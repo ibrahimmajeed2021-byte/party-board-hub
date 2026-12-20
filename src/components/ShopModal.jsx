@@ -25,6 +25,11 @@ const ITEM_EFFECT_TAGS = {
   doubleExit: '2 tokens exit on 6',
   warpBox: 'Warp to random space',
   goldenPipe: 'Warp right to the Star!',
+  turboShroom: '+5 bonus spaces next roll',
+  starWhistle: 'Move Star to new spot',
+  swapMirror: 'Swap spots with a rival',
+  plunderChest: 'Steal 1 random rival item',
+  duelGlove: 'Start instant Coin Duel',
 }
 
 export default function ShopModal({

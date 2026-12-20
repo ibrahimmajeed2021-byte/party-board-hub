@@ -60,6 +60,7 @@ export default function MinigameHost({
   pack = 'all',
   matchup = null,
   lastMinigameId = null,
+  potCoins = null,
   onComplete,
 }) {
   const [stage, setStage] = useState('splash') // splash | roulette | intro | playing | podium
@@ -76,7 +77,7 @@ export default function MinigameHost({
   const wheelGames = useMemo(() => {
     const pool = getMinigamePool({
       mode,
-      category: matchup?.category || 'ffa',
+      category: potCoins ? 'ffa' : matchup?.category || 'ffa',
       pack,
       excludeId: lastMinigameId,
     })
@@ -85,7 +86,7 @@ export default function MinigameHost({
       shuffled[0] = minigame
     }
     return shuffled
-  }, [mode, matchup?.category, pack, lastMinigameId, minigame])
+  }, [mode, potCoins, matchup?.category, pack, lastMinigameId, minigame])
 
   const slices = useMemo(() => buildWheelSlices(wheelGames), [wheelGames])
 
@@ -255,6 +256,20 @@ export default function MinigameHost({
 
   const handleFinish = useCallback(
     (rankedResults) => {
+      if (potCoins && potCoins > 0) {
+        // VS Space pot split: 1st = 70%, 2nd = 20%, 3rd = 10%, 4th = 0%
+        const shares = [0.7, 0.2, 0.1, 0]
+        const awarded = rankedResults.map((entry, idx) => ({
+          ...entry,
+          rank: idx + 1,
+          coins: Math.round(potCoins * (shares[idx] ?? 0)),
+        }))
+        setPodium(awarded)
+        setStage('podium')
+        coinGain()
+        return
+      }
+
       const isTeamMode = activeCategory === '2v2' || activeCategory === '1v3'
       const awarded = rankedResults.map((entry, idx) => {
         if (isTeamMode && typeof entry.teamWin === 'boolean') {
@@ -274,7 +289,7 @@ export default function MinigameHost({
       setStage('podium')
       coinGain()
     },
-    [activeCategory],
+    [activeCategory, potCoins],
   )
 
   const handleContinue = useCallback(() => {
@@ -301,9 +316,10 @@ export default function MinigameHost({
   const fourth = podium[3]
   const podiumOrder = [second, first, third].filter(Boolean)
 
-  const matchupLabel =
-    matchup?.label ||
-    (players.length === 4 ? '4P VS' : `${players.length}P VS`)
+  const matchupLabel = potCoins
+    ? `VS BATTLE · POT ${potCoins} COINS`
+    : matchup?.label ||
+      (players.length === 4 ? '4P VS' : `${players.length}P VS`)
 
   return (
     <div

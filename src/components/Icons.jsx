@@ -433,6 +433,69 @@ export function DuelIcon({ size = 16, className = '' }) {
   )
 }
 
+export function PhantomIcon({ size = 16, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M5 12a7 7 0 0 1 14 0v7.5l-2.3-1.8-2.4 1.8-2.3-1.8-2.3 1.8-2.4-1.8L5 19.5V12Z"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <circle cx="9.5" cy="11.5" r="1.2" fill="currentColor" />
+      <circle cx="14.5" cy="11.5" r="1.2" fill="currentColor" />
+    </svg>
+  )
+}
+
+export function TurboCapIcon({ size = 16, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M13 3L6 13h5l-1 8 8-11h-5l0-7Z"
+        fill="#FACC15"
+        stroke="#B45309"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function StarWhistleIcon({ size = 16, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M9 17V7l10-2v10"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="6.5" cy="17.5" r="2.5" stroke="currentColor" strokeWidth="2" />
+      <circle cx="16.5" cy="15.5" r="2.5" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  )
+}
+
+export function SwapMirrorIcon({ size = 16, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <rect x="6" y="3" width="12" height="16" rx="6" stroke="currentColor" strokeWidth="2" />
+      <path d="M9.5 9.5l5-3m-4.5 7l4-2.5M9 21h6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function PlunderChestIcon({ size = 16, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <rect x="3" y="7" width="18" height="13" rx="2.5" stroke="currentColor" strokeWidth="2" />
+      <path d="M3 12h18M10 12v3h4v-3" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 export function CameraIcon({ size = 16, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
@@ -467,6 +530,10 @@ export function SpaceIcon({ type, size = 14, className = '' }) {
       return <ChanceIcon size={size} className={className} />
     case 'bowser':
       return <BowserIcon size={size} className={className} />
+    case 'vs':
+      return <DuelIcon size={size} className={className} />
+    case 'phantom':
+      return <PhantomIcon size={size} className={className} />
     default:
       return null
   }
@@ -504,6 +571,16 @@ export function ItemIcon({ itemId, size = 16, className = '' }) {
       return <WarpBoxIcon size={size} className={className} />
     case 'goldenPipe':
       return <GoldenPipeIcon size={size} className={className} />
+    case 'turboShroom':
+      return <TurboCapIcon size={size} className={className} />
+    case 'starWhistle':
+      return <StarWhistleIcon size={size} className={className} />
+    case 'swapMirror':
+      return <SwapMirrorIcon size={size} className={className} />
+    case 'plunderChest':
+      return <PlunderChestIcon size={size} className={className} />
+    case 'duelGlove':
+      return <DuelIcon size={size} className={className} />
     default:
       return <DiceIcon size={size} className={className} />
   }

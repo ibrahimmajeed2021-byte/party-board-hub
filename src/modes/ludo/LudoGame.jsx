@@ -1898,7 +1898,7 @@ export default function LudoGame({
               <ChanceIcon size={12} /> Chance
             </span>
             <span className="legend-item legend--bowser">
-              <BowserIcon size={12} /> Bowser
+              <BowserIcon size={12} /> Chaos
             </span>
           </div>
         </section>

@@ -39,7 +39,7 @@ export const SKYLINE_SPIRE_NODES = [
   { id: 11, x: -1.8, y: LOWER_Y, z: -7.6, tier: 'lower', type: 'blue', starSpot: true, next: [12] },
   { id: 12, x: -5.0, y: LOWER_Y, z: -7.0, tier: 'lower', type: 'bowser', next: [13] },
   { id: 13, x: -7.5, y: LOWER_Y, z: -4.8, tier: 'lower', type: 'shop', next: [14] },
-  { id: 14, x: -8.2, y: LOWER_Y, z: -1.6, tier: 'lower', type: 'blue', next: [15] },
+  { id: 14, x: -8.2, y: LOWER_Y, z: -1.6, tier: 'lower', type: 'vs', next: [15] },
   { id: 15, x: -8.2, y: LOWER_Y, z: 1.6, tier: 'lower', type: 'lucky', starSpot: true, next: [16] },
   {
     id: 16,
@@ -52,7 +52,7 @@ export const SKYLINE_SPIRE_NODES = [
     next: [17],
     branchLabels: { 17: 'Return to Start', 25: 'Power Surge Bridge ⚡' },
   },
-  { id: 17, x: -6.0, y: LOWER_Y, z: 6.2, tier: 'lower', type: 'item', next: [0] },
+  { id: 17, x: -6.0, y: LOWER_Y, z: 6.2, tier: 'lower', type: 'phantom', next: [0] },
 
   // ===== UPPER ROOFTOP DECK (Nodes 18..27, y = 2.35) =====
   { id: 18, x: 1.8, y: UPPER_Y, z: 4.2, tier: 'upper', type: 'blue', next: [19] },
@@ -70,7 +70,7 @@ export const SKYLINE_SPIRE_NODES = [
     next: [24, 15],
     branchLabels: { 24: 'West Rooftop', 15: 'Drop to Plaza ↓' },
   },
-  { id: 24, x: -4.4, y: UPPER_Y, z: -1.8, tier: 'upper', type: 'blue', starSpot: true, next: [25] },
+  { id: 24, x: -4.4, y: UPPER_Y, z: -1.8, tier: 'upper', type: 'vs', starSpot: true, next: [25] },
   { id: 25, x: -4.4, y: UPPER_Y, z: 1.4, tier: 'upper', type: 'item', next: [26] },
   { id: 26, x: -2.4, y: UPPER_Y, z: 3.8, tier: 'upper', type: 'chanceTime', starSpot: true, next: [27] },
   { id: 27, x: -0.2, y: UPPER_Y, z: 1.2, tier: 'upper', type: 'bowser', next: [12] },

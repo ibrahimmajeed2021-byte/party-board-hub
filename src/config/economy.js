@@ -147,6 +147,46 @@ export const SHOP_ITEMS = {
     homestretchOnly: true,
     description: 'Warps you straight to the space just before the active Star Pedestal!',
   },
+  turboShroom: {
+    id: 'turboShroom',
+    name: 'Turbo Cap',
+    icon: '⚡',
+    price: 8,
+    mode: 'party',
+    description: 'Adds +5 bonus spaces to your next dice roll!',
+  },
+  starWhistle: {
+    id: 'starWhistle',
+    name: 'Star Whistle',
+    icon: '🎵',
+    price: 15,
+    mode: 'party',
+    description: 'Immediately relocates the active Star Pedestal to a new spot!',
+  },
+  swapMirror: {
+    id: 'swapMirror',
+    name: 'Swap Mirror',
+    icon: '🪞',
+    price: 18,
+    mode: 'party',
+    description: 'Pick an opponent and immediately swap board positions with them!',
+  },
+  plunderChest: {
+    id: 'plunderChest',
+    name: 'Plunder Chest',
+    icon: '🧰',
+    price: 16,
+    mode: 'party',
+    description: 'Pick an opponent holding items and steal 1 random item from their bag!',
+  },
+  duelGlove: {
+    id: 'duelGlove',
+    name: 'Duel Glove',
+    icon: '🥊',
+    price: 14,
+    mode: 'party',
+    description: 'Challenge a chosen opponent to an immediate Coin Duel!',
+  },
 }
 
 export function getShopItemsForMode(mode, { isHomestretch = false } = {}) {
