@@ -9,9 +9,9 @@ import {
 } from '../shared/boardEnvironment3D'
 import { getPartyBoard } from './boards'
 
-const TILE_RADIUS = 0.92
+const TILE_RADIUS = 0.86
 const TILE_HEIGHT = 0.24
-const TILE_TOP_OFFSET = TILE_HEIGHT / 2
+const TILE_TOP_OFFSET = TILE_HEIGHT / 2 + 0.04
 
 const PARTY_TILE_THEME = {
   start: { bg: '#FACC15', accent: '#FEF08A', tag: 'GO' },
@@ -199,13 +199,13 @@ function createPartyPawnMesh(variant, hexColor) {
   return group
 }
 
-function buildConnector(a, b, material, width = 0.42) {
-  const start = new THREE.Vector3(a.x, a.y - 0.04, a.z)
-  const end = new THREE.Vector3(b.x, b.y - 0.04, b.z)
+function buildConnector(a, b, material, width = 0.42, yOffset = -0.06, height = 0.08) {
+  const start = new THREE.Vector3(a.x, a.y + yOffset, a.z)
+  const end = new THREE.Vector3(b.x, b.y + yOffset, b.z)
   const dist = start.distanceTo(end)
   const mid = start.clone().add(end).multiplyScalar(0.5)
   const bridge = new THREE.Mesh(
-    new THREE.BoxGeometry(width, 0.12, dist),
+    new THREE.BoxGeometry(width, height, dist),
     material,
   )
   bridge.position.copy(mid)
@@ -935,7 +935,9 @@ export default function PartyBoard3D({
           const target = board.nodeMap[nextId]
           if (!target) continue
           const isLift = node.isExpressLift && nextId === 18
-          scene.add(buildConnector(node, target, isLift ? liftMat : bridgeMat))
+          if (isLift || Math.abs(target.y - node.y) > 0.6) {
+            scene.add(buildConnector(node, target, isLift ? liftMat : bridgeMat, 0.46, -0.05, 0.1))
+          }
         }
       }
 
@@ -1209,7 +1211,7 @@ export default function PartyBoard3D({
       )
       scene.add(steamPoints)
 
-      // Brass deck walkways connecting tiles
+      // Brass deck walkways only for inter-car couplings
       const deckBridgeMat = new THREE.MeshStandardMaterial({
         color: 0xc2912b,
         roughness: 0.4,
@@ -1218,8 +1220,8 @@ export default function PartyBoard3D({
       for (const node of board.nodes) {
         for (const nextId of node.next) {
           const target = board.nodeMap[nextId]
-          if (!target) continue
-          scene.add(buildConnector(node, target, deckBridgeMat, 0.38))
+          if (!target || node.car === target.car) continue
+          scene.add(buildConnector(node, target, deckBridgeMat, 0.54, -0.1, 0.06))
         }
       }
     }
@@ -1231,7 +1233,7 @@ export default function PartyBoard3D({
       TILE_HEIGHT,
       28,
     )
-    const rimGeo = new THREE.TorusGeometry(TILE_RADIUS + 0.01, 0.055, 8, 28)
+    const rimGeo = new THREE.TorusGeometry(TILE_RADIUS + 0.01, 0.05, 8, 28)
     const whiteRimMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.25,
@@ -1241,17 +1243,21 @@ export default function PartyBoard3D({
       color: 0xfde68a,
       roughness: 0.85,
       metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     })
     const beaconGeo = new THREE.CylinderGeometry(0.68, 0.76, 0.42, 14, 1, true)
     const beacons = []
     const miniProps = []
 
-    // Grounded warm sandstone ribbon paths connecting consecutive nodes
+    // Grounded warm sandstone ribbon paths cleanly offset below circular discs (zero z-fighting)
     for (const node of board.nodes) {
       for (const nextId of node.next) {
         const target = board.nodeMap[nextId]
         if (!target || Math.abs(target.y - node.y) > 0.6) continue
-        scene.add(buildConnector(node, target, pathRibbonMat, 0.66))
+        if (boardId === 'gildedExpress' && node.car !== target.car) continue
+        scene.add(buildConnector(node, target, pathRibbonMat, 0.58, -0.07, 0.04))
       }
     }
 
@@ -1283,14 +1289,14 @@ export default function PartyBoard3D({
         metalness: 0.08,
       })
       const mesh = new THREE.Mesh(tileGeo, [whiteRimMat, topMat, whiteRimMat])
-      mesh.position.set(node.x, node.y, node.z)
+      mesh.position.set(node.x, node.y + 0.04, node.z)
       mesh.receiveShadow = true
       mesh.castShadow = true
       scene.add(mesh)
 
       const outerRim = new THREE.Mesh(rimGeo, whiteRimMat)
       outerRim.rotation.x = Math.PI / 2
-      outerRim.position.set(node.x, node.y + TILE_HEIGHT / 2 + 0.01, node.z)
+      outerRim.position.set(node.x, node.y + TILE_HEIGHT / 2 + 0.05, node.z)
       scene.add(outerRim)
 
       const topPos = new THREE.Vector3(node.x, node.y + TILE_TOP_OFFSET, node.z)

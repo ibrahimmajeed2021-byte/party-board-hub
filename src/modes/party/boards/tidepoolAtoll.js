@@ -6,13 +6,13 @@ const SHOAL_Y = -0.04
 
 export const TIDEPOOL_ATOLL_NODES = [
   // ===== OUTER WOODEN BOARDWALK LOOP (Nodes 0..19) =====
-  { id: 0, x: -7.8, y: BOARDWALK_Y, z: 6.4, zone: 'boardwalk', type: 'start', next: [1], label: 'Pier Start' },
-  { id: 1, x: -4.8, y: BOARDWALK_Y, z: 7.6, zone: 'boardwalk', type: 'blue', next: [2] },
+  { id: 0, x: -8.4, y: BOARDWALK_Y, z: 6.2, zone: 'boardwalk', type: 'start', next: [1], label: 'Pier Start' },
+  { id: 1, x: -5.2, y: BOARDWALK_Y, z: 8.8, zone: 'boardwalk', type: 'blue', next: [2] },
   {
     id: 2,
-    x: -1.4,
+    x: -1.6,
     y: BOARDWALK_Y,
-    z: 8.0,
+    z: 8.6,
     zone: 'boardwalk',
     type: 'lucky',
     next: [3],
@@ -41,10 +41,10 @@ export const TIDEPOOL_ATOLL_NODES = [
   { id: 12, x: -6.2, y: BOARDWALK_Y, z: -6.0, zone: 'boardwalk', type: 'chanceTime', next: [13] },
   { id: 13, x: -8.0, y: BOARDWALK_Y, z: -3.2, zone: 'boardwalk', type: 'bowser', next: [14] },
   { id: 14, x: -8.4, y: BOARDWALK_Y, z: 0.2, zone: 'boardwalk', type: 'vs', next: [15] },
-  { id: 15, x: -7.8, y: BOARDWALK_Y, z: 3.4, zone: 'boardwalk', type: 'item', starSpot: true, next: [16] },
-  { id: 16, x: -6.0, y: BOARDWALK_Y, z: 5.2, zone: 'boardwalk', type: 'event', next: [17] },
-  { id: 17, x: -4.2, y: BOARDWALK_Y, z: 4.8, zone: 'boardwalk', type: 'shop', next: [18] },
-  { id: 18, x: -6.4, y: BOARDWALK_Y, z: 6.8, zone: 'boardwalk', type: 'phantom', next: [0] },
+  { id: 15, x: -8.4, y: BOARDWALK_Y, z: 3.0, zone: 'boardwalk', type: 'item', starSpot: true, next: [16] },
+  { id: 16, x: -6.2, y: BOARDWALK_Y, z: 4.2, zone: 'boardwalk', type: 'event', next: [17] },
+  { id: 17, x: -4.0, y: BOARDWALK_Y, z: 5.4, zone: 'boardwalk', type: 'shop', next: [18] },
+  { id: 18, x: -6.2, y: BOARDWALK_Y, z: 6.8, zone: 'boardwalk', type: 'phantom', next: [0] },
 
   // ===== CENTRAL LAGOON SHOAL SHORTCUTS (Nodes 19..26, Low Tide Paths) =====
   { id: 19, x: -3.0, y: SHOAL_Y, z: 2.2, zone: 'shoal', isLagoonTile: true, type: 'blue', next: [15] },
