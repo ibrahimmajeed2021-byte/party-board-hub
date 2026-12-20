@@ -47,6 +47,7 @@ import {
 import {
   coinGain,
   coinLose,
+  diceLand,
   isMuted,
   itemUse,
   ladderClimb,
@@ -94,7 +95,11 @@ function createInitialPlayers(configs) {
   }))
 }
 
-export default function SnakesGame({ playerConfigs, onBackToMenu }) {
+export default function SnakesGame({
+  playerConfigs,
+  theme = 'obsidian',
+  onBackToMenu,
+}) {
   const [players, setPlayers] = useState(() => createInitialPlayers(playerConfigs))
   const [currentTurn, setCurrentTurn] = useState(0)
   const [round, setRound] = useState(1)
@@ -121,6 +126,7 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
   const [slidingTokenId, setSlidingTokenId] = useState(null)
   const [coinPopups, setCoinPopups] = useState([])
   const [itemBanner, setItemBanner] = useState(null)
+  const [fxEvent, setFxEvent] = useState(null)
 
   const playersRef = useRef(players)
   const currentTurnRef = useRef(currentTurn)
@@ -176,6 +182,12 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
     }, 1050)
   }, [])
 
+  const triggerFx = useCallback((tileId, color, shake = 0, count = 16) => {
+    const id = popupIdRef.current
+    popupIdRef.current += 1
+    setFxEvent({ id, tileId, color, shake, count })
+  }, [])
+
   const showItemBanner = useCallback(({ itemId, player, headline, sub }) => {
     itemUse()
     const id = popupIdRef.current
@@ -184,7 +196,7 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
     if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current)
     bannerTimerRef.current = setTimeout(() => {
       setItemBanner((curr) => (curr?.id === id ? null : curr))
-    }, 1250)
+    }, 1520)
   }, [])
 
   const handleToggleCamera = useCallback(() => {
@@ -524,6 +536,12 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
           idx === playerIdx ? { ...p, coins: p.coins + 6 } : p,
         )
         spawnCoinPopup(actor.id, 6, true)
+        showItemBanner({
+          itemId: 'goldenBoot',
+          player: actor,
+          headline: `${actor.name}'s bag is full (+6 coins)!`,
+          sub: 'Converted overflow item into coins',
+        })
         return {
           updated,
           summary: `${actor.name}'s bag is full (3/3) — converted to +6 coins!`,
@@ -539,12 +557,12 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
       showItemBanner({
         itemId: gift.id,
         player: actor,
-        headline: `${actor.name} got ${gift.name}!`,
+        headline: `${actor.name} won ${gift.name}!`,
         sub: 'Added to Item Bag',
       })
       return {
         updated,
-        summary: `${actor.name} received a free ${gift.name}!`,
+        summary: `${actor.name} won ${gift.name}!`,
       }
     },
     [spawnCoinPopup, showItemBanner],
@@ -630,13 +648,30 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
         spawnCoinPopup(player.id, bonusCoins, false)
       }
 
+      if (wonItemId) {
+        const item = SHOP_ITEMS[wonItemId]
+        showItemBanner({
+          itemId: wonItemId,
+          player,
+          headline: `${player.name} won ${item?.name || wonItemId}!`,
+          sub: 'Added to Item Bag',
+        })
+      } else if (bonusCoins === 6) {
+        showItemBanner({
+          itemId: 'goldenBoot',
+          player,
+          headline: `${player.name}'s bag is full (+6 coins)!`,
+          sub: 'Item converted into bonus coins',
+        })
+      }
+
       setPlayers(updated)
       playersRef.current = updated
       setItemMinigameSession(null)
       pushLog(summary)
       advanceTurn(updated)
     },
-    [itemMinigameSession, spawnCoinPopup, pushLog, advanceTurn],
+    [itemMinigameSession, spawnCoinPopup, showItemBanner, pushLog, advanceTurn],
   )
 
   const handleChanceTimeComplete = useCallback(
@@ -1008,10 +1043,35 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
       setPhase('moving')
 
       let pos = playersRef.current[turnIdx].position
-      const targetPos = Math.min(TOTAL_TILES, pos + totalRoll)
+      const rawTarget = pos + totalRoll
+      const forwardTarget = Math.min(TOTAL_TILES, rawTarget)
+      const overshoot = Math.max(0, rawTarget - TOTAL_TILES)
       let stepIndex = 0
 
-      while (pos < targetPos) {
+      const collectCoinIfAny = (tileNum) => {
+        const hitCoin = boardCoinsRef.current.find((c) => c.tileId === tileNum)
+        if (!hitCoin) return
+        const remaining = boardCoinsRef.current.filter(
+          (c) => c.tileId !== tileNum,
+        )
+        setBoardCoins(remaining)
+        boardCoinsRef.current = remaining
+        const hasBoot = Boolean(playersRef.current[turnIdx]?.goldenBoot)
+        const gain = hasBoot ? hitCoin.value * 2 : hitCoin.value
+        const collected = playersRef.current.map((p, idx) =>
+          idx === turnIdx
+            ? { ...p, coins: p.coins + gain, goldenBoot: false }
+            : p,
+        )
+        setPlayers(collected)
+        playersRef.current = collected
+        spawnCoinPopup(actor.id, gain, true)
+        pushLog(
+          `${actor.name} picked up +${gain} coins on Tile ${tileNum}${hasBoot ? ' (2× Boot!)' : ''}!`,
+        )
+      }
+
+      while (pos < forwardTarget) {
         if (gameRunIdRef.current !== runId) return
         pos += 1
         stepIndex += 1
@@ -1022,30 +1082,7 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
         setPlayers(stepped)
         playersRef.current = stepped
         stepHop(stepIndex - 1)
-
-        // Pick up any physical 3D Coin Shower coin on this tile
-        const hitCoin = boardCoinsRef.current.find((c) => c.tileId === nextPos)
-        if (hitCoin) {
-          const remaining = boardCoinsRef.current.filter(
-            (c) => c.tileId !== nextPos,
-          )
-          setBoardCoins(remaining)
-          boardCoinsRef.current = remaining
-          const hasBoot = Boolean(playersRef.current[turnIdx]?.goldenBoot)
-          const gain = hasBoot ? hitCoin.value * 2 : hitCoin.value
-          const collected = playersRef.current.map((p, idx) =>
-            idx === turnIdx
-              ? { ...p, coins: p.coins + gain, goldenBoot: false }
-              : p,
-          )
-          setPlayers(collected)
-          playersRef.current = collected
-          spawnCoinPopup(actor.id, gain, true)
-          pushLog(
-            `${actor.name} picked up +${gain} coins on Tile ${nextPos}${hasBoot ? ' (2× Boot!)' : ''}!`,
-          )
-        }
-
+        collectCoinIfAny(nextPos)
         await sleep(240)
 
         if (gameRunIdRef.current !== runId) return
@@ -1058,11 +1095,34 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
         }
       }
 
+      // Exact-64 Bounce-Back rule: overshoot rebounds step-by-step from Tile 64
+      if (overshoot > 0) {
+        diceLand()
+        triggerFx(TOTAL_TILES, 0xf59e0b, 0.65, 18)
+        pushLog(`Overshot 64! ${actor.name} bounces back ${overshoot} tile${overshoot > 1 ? 's' : ''}...`)
+        await sleep(260)
+
+        for (let b = 0; b < overshoot; b += 1) {
+          if (gameRunIdRef.current !== runId) return
+          pos = Math.max(1, pos - 1)
+          const backPos = pos
+          const bounced = playersRef.current.map((p, idx) =>
+            idx === turnIdx ? { ...p, position: backPos } : p,
+          )
+          setPlayers(bounced)
+          playersRef.current = bounced
+          stepHop(Math.max(0, overshoot - b))
+          collectCoinIfAny(backPos)
+          await sleep(225)
+        }
+        pushLog(`Overshot 64! Bounced back to Tile ${pos}.`)
+      }
+
       if (gameRunIdRef.current !== runId) return
 
-      if (pos >= TOTAL_TILES) {
+      if (pos === TOTAL_TILES && overshoot === 0) {
         ladderClimb()
-        pushLog(`${actor.name} reached Tile 64 and won!`)
+        pushLog(`${actor.name} landed on Tile 64 and won!`)
         setWinnerId(actor.id)
         setPhase('finished')
         return
@@ -1086,6 +1146,7 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
         setPlayers(climbed)
         playersRef.current = climbed
         await sleep(600)
+        triggerFx(pos, 0x3ecf8e, 0.25, 18)
         setSlidingTokenId(null)
 
         // Ladder Boost: +4 bonus tiles after ladder climb
@@ -1143,6 +1204,7 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
           setPhase('sliding')
           setSlidingTokenId(actor.id)
           snakeSlide()
+          triggerFx(snake.from, 0xf26457, 0.75, 18)
           pushLog(`${actor.name} slid down a snake (${snake.from} → ${snake.to}).`)
           await sleep(160)
           if (gameRunIdRef.current !== runId) return
@@ -1221,6 +1283,9 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
       }
 
       if (landedType === 'event' || landedType === 'bowser') {
+        if (landedType === 'bowser') {
+          triggerFx(pos, 0xef4444, 0.8, 20)
+        }
         const modalPayload = prepareSpecialModal(
           landedType,
           landedActor,
@@ -1244,6 +1309,7 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
       openShopForPlayer,
       consumePlayerItem,
       spawnCoinPopup,
+      triggerFx,
       advanceTurn,
       prepareSpecialModal,
     ],
@@ -1573,6 +1639,8 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
               boardFlipped={boardFlipped}
               cameraMode={cameraMode}
               boardCoins={boardCoins}
+              theme={theme}
+              fxEvent={fxEvent}
             />
 
             <span className="camera-hint-pill">

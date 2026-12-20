@@ -123,7 +123,11 @@ function getDefaultFocusToken(player) {
   return bestIdx
 }
 
-export default function LudoGame({ playerConfigs, onBackToMenu }) {
+export default function LudoGame({
+  playerConfigs,
+  theme = 'obsidian',
+  onBackToMenu,
+}) {
   const [players, setPlayers] = useState(() =>
     createInitialLudoPlayers(playerConfigs),
   )
@@ -152,6 +156,7 @@ export default function LudoGame({ playerConfigs, onBackToMenu }) {
   const [cameraMode, setCameraMode] = useState(() => loadInitialCameraMode())
   const [coinPopups, setCoinPopups] = useState([])
   const [itemBanner, setItemBanner] = useState(null)
+  const [fxEvent, setFxEvent] = useState(null)
 
   const playersRef = useRef(players)
   const currentTurnRef = useRef(currentTurn)
@@ -203,6 +208,12 @@ export default function LudoGame({ playerConfigs, onBackToMenu }) {
     }, 1050)
   }, [])
 
+  const triggerFx = useCallback((trackIdx, color, shake = 0, count = 16) => {
+    const id = popupIdRef.current
+    popupIdRef.current += 1
+    setFxEvent({ id, trackIdx, color, shake, count })
+  }, [])
+
   const showItemBanner = useCallback(({ itemId, player, headline, sub }) => {
     itemUse()
     const id = popupIdRef.current
@@ -211,7 +222,7 @@ export default function LudoGame({ playerConfigs, onBackToMenu }) {
     if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current)
     bannerTimerRef.current = setTimeout(() => {
       setItemBanner((curr) => (curr?.id === id ? null : curr))
-    }, 1250)
+    }, 1520)
   }, [])
 
   const handleToggleCamera = useCallback(() => {
@@ -610,6 +621,12 @@ export default function LudoGame({ playerConfigs, onBackToMenu }) {
           idx === playerIdx ? { ...p, coins: p.coins + 6 } : p,
         )
         spawnCoinPopup(actor.id, 6, true)
+        showItemBanner({
+          itemId: 'goldenBoot',
+          player: actor,
+          headline: `${actor.name}'s bag is full (+6 coins)!`,
+          sub: 'Converted overflow item into coins',
+        })
         return {
           updated,
           summary: `${actor.name}'s bag is full (3/3) — converted to +6 coins!`,
@@ -625,12 +642,12 @@ export default function LudoGame({ playerConfigs, onBackToMenu }) {
       showItemBanner({
         itemId: gift.id,
         player: actor,
-        headline: `${actor.name} got ${gift.name}!`,
+        headline: `${actor.name} won ${gift.name}!`,
         sub: 'Added to Item Bag',
       })
       return {
         updated,
-        summary: `${actor.name} received a free ${gift.name}!`,
+        summary: `${actor.name} won ${gift.name}!`,
       }
     },
     [spawnCoinPopup, showItemBanner],
@@ -726,13 +743,36 @@ export default function LudoGame({ playerConfigs, onBackToMenu }) {
         spawnCoinPopup(player.id, bonusCoins, false)
       }
 
+      if (wonItemId) {
+        const item = SHOP_ITEMS[wonItemId]
+        showItemBanner({
+          itemId: wonItemId,
+          player,
+          headline: `${player.name} won ${item?.name || wonItemId}!`,
+          sub: 'Added to Item Bag',
+        })
+      } else if (bonusCoins === 6) {
+        showItemBanner({
+          itemId: 'goldenBoot',
+          player,
+          headline: `${player.name}'s bag is full (+6 coins)!`,
+          sub: 'Item converted into bonus coins',
+        })
+      }
+
       setPlayers(updated)
       playersRef.current = updated
       setItemMinigameSession(null)
       pushLog(summary)
       finishTurnOrBonus(updated, bonusRollPendingRef.current)
     },
-    [itemMinigameSession, spawnCoinPopup, pushLog, finishTurnOrBonus],
+    [
+      itemMinigameSession,
+      spawnCoinPopup,
+      showItemBanner,
+      pushLog,
+      finishTurnOrBonus,
+    ],
   )
 
   const handleChanceTimeComplete = useCallback(
@@ -1288,6 +1328,7 @@ export default function LudoGame({ playerConfigs, onBackToMenu }) {
       // Check token reaching exact center Finish
       if (prog === FINISH_PROGRESS) {
         ladderClimb()
+        triggerFx(null, 0x3ecf8e, 0.3, 20)
         pushLog(`${actor.name}'s Token #${chosenMove.tokenIdx + 1} reached HOME!`)
         await sleep(360)
         if (gameRunIdRef.current !== runId) return
@@ -1345,6 +1386,7 @@ export default function LudoGame({ playerConfigs, onBackToMenu }) {
           setPlayers(rewarded)
           playersRef.current = rewarded
           snakeSlide()
+          triggerFx(landedTrack, 0xf26457, 0.85, 22)
           spawnCoinPopup(actor.id, captureCoins, true)
           pushLog(
             `${actor.name} captured ${victims.join(' & ')} (+${captureCoins} coins${hasBoot ? ' · 2× Boot!' : ''} + bonus roll)!`,
@@ -1436,6 +1478,9 @@ export default function LudoGame({ playerConfigs, onBackToMenu }) {
         }
 
         if (tileType === 'event' || tileType === 'bowser') {
+          if (tileType === 'bowser') {
+            triggerFx(landedTrack, 0xef4444, 0.8, 20)
+          }
           const modalPayload = prepareSpecialModal(
             tileType,
             landedActor,
@@ -1461,6 +1506,7 @@ export default function LudoGame({ playerConfigs, onBackToMenu }) {
       requestTokenChoice,
       openShopForPlayer,
       spawnCoinPopup,
+      triggerFx,
       prepareSpecialModal,
       finishTurnOrBonus,
     ],
@@ -1816,6 +1862,8 @@ export default function LudoGame({ playerConfigs, onBackToMenu }) {
               cameraMode={cameraMode}
               onSelectToken={handleSelectToken}
               boardCoins={boardCoins}
+              theme={theme}
+              fxEvent={fxEvent}
             />
 
             <span className="camera-hint-pill">

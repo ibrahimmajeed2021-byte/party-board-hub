@@ -1,10 +1,71 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MINIGAME_PAYOUTS } from '../config/economy'
-import { coinGain, specialSpace } from '../engine/sound'
+import { coinGain, diceLand, diceTick, specialSpace } from '../engine/sound'
+import { getMinigamePool } from '../minigames'
 import { CoinIcon, CrownIcon, TrophyIcon } from './Icons'
 
-export default function MinigameHost({ round, players, minigame, onComplete }) {
-  const [stage, setStage] = useState('splash') // splash | intro | playing | podium
+const WHEEL_PALETTE = [
+  '#1d4ed8',
+  '#15803d',
+  '#7e22ce',
+  '#b45309',
+  '#0f766e',
+  '#be123c',
+  '#4338ca',
+  '#334155',
+]
+
+function polarToCartesian(cx, cy, r, angleDeg) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
+  }
+}
+
+function buildSlicePath(cx, cy, r, startDeg, endDeg) {
+  const start = polarToCartesian(cx, cy, r, endDeg)
+  const end = polarToCartesian(cx, cy, r, startDeg)
+  const largeArc = endDeg - startDeg > 180 ? 1 : 0
+  return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 0 ${end.x} ${end.y} Z`
+}
+
+function buildWheelSlices(games) {
+  const span = 360 / Math.max(1, games.length)
+  return games.map((game, idx) => ({
+    game,
+    startDeg: idx * span,
+    endDeg: (idx + 1) * span,
+    midDeg: (idx + 0.5) * span,
+    fill: WHEEL_PALETTE[idx % WHEEL_PALETTE.length],
+    label: game.shortName || game.name.slice(0, 9),
+  }))
+}
+
+function getSliceIndexAtTop(slices, rotationDeg) {
+  const pointerAngle = (((360 - (rotationDeg % 360)) % 360) + 360) % 360
+  for (let i = 0; i < slices.length; i += 1) {
+    if (pointerAngle >= slices[i].startDeg && pointerAngle < slices[i].endDeg) {
+      return i
+    }
+  }
+  return 0
+}
+
+export default function MinigameHost({
+  round,
+  players,
+  minigame = null,
+  mode = 'snakes',
+  pack = 'all',
+  matchup = null,
+  lastMinigameId = null,
+  onComplete,
+}) {
+  const [stage, setStage] = useState('splash') // splash | roulette | intro | playing | podium
+  const [wheelPhase, setWheelPhase] = useState('spinning') // spinning | decelerating | locked
+  const [pointerTick, setPointerTick] = useState(false)
+  const [selectedGame, setSelectedGame] = useState(minigame)
   const [podium, setPodium] = useState([])
 
   const allCpu = useMemo(
@@ -12,18 +73,150 @@ export default function MinigameHost({ round, players, minigame, onComplete }) {
     [players],
   )
 
-  // "MINIGAME TIME!" splash (~1.1s) with chime SFX
+  const wheelGames = useMemo(() => {
+    const pool = getMinigamePool({
+      mode,
+      category: matchup?.category || 'ffa',
+      pack,
+      excludeId: lastMinigameId,
+    })
+    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 10)
+    if (minigame && !shuffled.some((g) => g.id === minigame.id)) {
+      shuffled[0] = minigame
+    }
+    return shuffled
+  }, [mode, matchup?.category, pack, lastMinigameId, minigame])
+
+  const slices = useMemo(() => buildWheelSlices(wheelGames), [wheelGames])
+
+  const wheelElRef = useRef(null)
+  const angleRef = useRef(0)
+  const lastSliceRef = useRef(-1)
+  const wheelPhaseRef = useRef('spinning')
+  const decelRef = useRef(null)
+  const stoppedRef = useRef(false)
+
+  // Stage 1: "MINIGAME TIME!" splash (~1.05s)
   useEffect(() => {
     if (stage !== 'splash') return undefined
     specialSpace()
-    const t = setTimeout(() => setStage('intro'), 1100)
+    const t = setTimeout(() => setStage('roulette'), 1050)
     return () => clearTimeout(t)
   }, [stage])
+
+  // Stage 2: Smooth RAF Minigame Roulette Wheel
+  useEffect(() => {
+    if (stage !== 'roulette') return undefined
+    let rafId = 0
+    let lastTime = performance.now()
+    let tickCount = 0
+    let introTimer = null
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000)
+      lastTime = now
+
+      if (wheelPhaseRef.current === 'spinning') {
+        angleRef.current += 330 * dt
+        if (wheelElRef.current) {
+          wheelElRef.current.style.transform = `rotate(${angleRef.current}deg)`
+        }
+      } else if (wheelPhaseRef.current === 'decelerating' && decelRef.current) {
+        const d = decelRef.current
+        const t = Math.min(1, (now - d.startTime) / d.durationMs)
+        const ease = 1 - Math.pow(1 - t, 4)
+        const currentAngle = d.startAngle + (d.targetAngle - d.startAngle) * ease
+        angleRef.current = currentAngle
+
+        if (wheelElRef.current) {
+          wheelElRef.current.style.transform = `rotate(${currentAngle}deg)`
+        }
+
+        const sliceIdx = getSliceIndexAtTop(slices, currentAngle)
+        if (sliceIdx !== lastSliceRef.current) {
+          lastSliceRef.current = sliceIdx
+          tickCount += 1
+          diceTick(tickCount)
+          setPointerTick(true)
+          setTimeout(() => setPointerTick(false), 65)
+        }
+
+        if (t >= 1) {
+          wheelPhaseRef.current = 'locked'
+          setWheelPhase('locked')
+          diceLand()
+          introTimer = setTimeout(() => {
+            setStage('intro')
+          }, 880)
+          return
+        }
+      }
+
+      rafId = requestAnimationFrame(frame)
+    }
+
+    rafId = requestAnimationFrame(frame)
+    return () => {
+      cancelAnimationFrame(rafId)
+      if (introTimer) clearTimeout(introTimer)
+    }
+  }, [stage, slices])
+
+  const triggerWheelStop = useCallback(() => {
+    if (stoppedRef.current || slices.length === 0) return
+    stoppedRef.current = true
+
+    const chosen =
+      minigame && slices.some((s) => s.game.id === minigame.id)
+        ? minigame
+        : slices[Math.floor(Math.random() * slices.length)].game
+
+    const targetSlice =
+      slices.find((s) => s.game.id === chosen.id) || slices[0]
+
+    const startAngle = angleRef.current
+    const currMod = ((startAngle % 360) + 360) % 360
+    const desiredMod = (360 - targetSlice.midDeg + 360) % 360
+    const forward = (desiredMod - currMod + 360) % 360
+    const targetAngle = startAngle + 720 + forward
+
+    lastSliceRef.current = getSliceIndexAtTop(slices, startAngle)
+    decelRef.current = {
+      startAngle,
+      targetAngle,
+      startTime: performance.now(),
+      durationMs: allCpu ? 1450 : 1850,
+    }
+
+    setSelectedGame(chosen)
+    wheelPhaseRef.current = 'decelerating'
+    setWheelPhase('decelerating')
+  }, [slices, minigame, allCpu])
+
+  // Auto-stop roulette after ~0.85s (or user can tap/Space earlier)
+  useEffect(() => {
+    if (stage !== 'roulette') return undefined
+    const t = setTimeout(() => triggerWheelStop(), allCpu ? 550 : 900)
+    return () => clearTimeout(t)
+  }, [stage, allCpu, triggerWheelStop])
+
+  // Spacebar to stop wheel early
+  useEffect(() => {
+    if (stage !== 'roulette' || wheelPhase !== 'spinning') return undefined
+    function onKeyDown(e) {
+      if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault()
+        triggerWheelStop()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [stage, wheelPhase, triggerWheelStop])
 
   // Auto-advance intro for all-CPU matches
   useEffect(() => {
     if (stage !== 'intro' || !allCpu) return undefined
-    const t = setTimeout(() => setStage('playing'), 1150)
+    const t = setTimeout(() => setStage('playing'), 1050)
     return () => clearTimeout(t)
   }, [stage, allCpu])
 
@@ -43,25 +236,29 @@ export default function MinigameHost({ round, players, minigame, onComplete }) {
     for (const row of podium) {
       payoutMap[row.playerId] = row.coins
     }
-    onComplete(payoutMap, podium)
-  }, [podium, onComplete])
+    onComplete(payoutMap, podium, selectedGame)
+  }, [podium, selectedGame, onComplete])
 
   // Auto-continue podium for all-CPU matches
   useEffect(() => {
     if (stage !== 'podium' || !allCpu) return undefined
-    const t = setTimeout(() => handleContinue(), 2200)
+    const t = setTimeout(() => handleContinue(), 2000)
     return () => clearTimeout(t)
   }, [stage, allCpu, handleContinue])
 
-  if (!minigame) return null
-  const GameComponent = minigame.component
+  const activeGame = selectedGame || wheelGames[0]
+  if (!activeGame) return null
+  const GameComponent = activeGame.component
 
-  // Stepped podium slots: [2nd (left), 1st (center), 3rd (right)]
   const first = podium[0]
   const second = podium[1]
   const third = podium[2]
   const fourth = podium[3]
   const podiumOrder = [second, first, third].filter(Boolean)
+
+  const matchupLabel =
+    matchup?.label ||
+    (players.length === 4 ? '4P VS' : `${players.length}P VS`)
 
   return (
     <div
@@ -69,6 +266,12 @@ export default function MinigameHost({ round, players, minigame, onComplete }) {
       role="dialog"
       aria-modal="true"
       aria-label="Round Minigame"
+      onPointerDown={(e) => {
+        if (stage === 'roulette' && wheelPhase === 'spinning') {
+          e.preventDefault()
+          triggerWheelStop()
+        }
+      }}
     >
       {stage === 'splash' ? (
         <div className="mg-splash-banner">
@@ -77,21 +280,124 @@ export default function MinigameHost({ round, players, minigame, onComplete }) {
           </div>
           <span className="mg-splash-round tabular">Round {round} Complete</span>
           <h2 className="mg-splash-title">MINIGAME TIME!</h2>
+          <span className="mg-variant-badge">{matchupLabel}</span>
         </div>
       ) : (
         <div className="modal-card modal-card--minigame modal-card--animate">
           <div className="modal-header">
             <span className="modal-badge modal-badge--minigame">
               <TrophyIcon size={14} />
-              <span>Round {round} Minigame</span>
+              <span>Round {round} · {matchupLabel}</span>
             </span>
-            <span className="mg-name-pill">{minigame.name}</span>
+            <span className="mg-name-pill">
+              {stage === 'roulette' ? 'Selecting...' : activeGame.name}
+            </span>
           </div>
+
+          {/* Team matchup strip for 2v2 / 1v3 in Party Mode */}
+          {matchup?.teams && stage !== 'playing' && (
+            <div className="matchup-teams-strip">
+              <div className="matchup-team-group matchup-team-group--blue">
+                {matchup.teams.good.map((p) => (
+                  <span key={p.id} className="matchup-member">
+                    <span
+                      className="player-dot"
+                      style={{ backgroundColor: p.color }}
+                    />
+                    {p.name}
+                  </span>
+                ))}
+              </div>
+              <span className="matchup-vs">VS</span>
+              <div className="matchup-team-group matchup-team-group--red">
+                {matchup.teams.bad.map((p) => (
+                  <span key={p.id} className="matchup-member">
+                    <span
+                      className="player-dot"
+                      style={{ backgroundColor: p.color }}
+                    />
+                    {p.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {stage === 'roulette' && (
+            <div className="mg-intro">
+              <div className="roulette-stage">
+                <div
+                  className={`roulette-pointer ${pointerTick ? 'is-ticking' : ''}`}
+                  aria-hidden="true"
+                />
+                <div ref={wheelElRef} className="roulette-wheel-wrap">
+                  <svg viewBox="0 0 240 240" className="roulette-svg">
+                    <circle
+                      cx="120"
+                      cy="120"
+                      r="112"
+                      fill="#111318"
+                      stroke="#F5B82E"
+                      strokeWidth="3"
+                    />
+                    {slices.map((s) => {
+                      const textPos = polarToCartesian(120, 120, 74, s.midDeg)
+                      const isWinner =
+                        wheelPhase === 'locked' && selectedGame?.id === s.game.id
+                      return (
+                        <g key={s.game.id}>
+                          <path
+                            d={buildSlicePath(120, 120, 108, s.startDeg, s.endDeg)}
+                            fill={s.fill}
+                            stroke={isWinner ? '#F5B82E' : '#111318'}
+                            strokeWidth={isWinner ? '3' : '2'}
+                          />
+                          <text
+                            x={textPos.x}
+                            y={textPos.y}
+                            fill="#F8FAFC"
+                            fontSize="11"
+                            fontWeight="800"
+                            textAnchor="middle"
+                            dominantBaseline="middle"
+                            transform={`rotate(${s.midDeg}, ${textPos.x}, ${textPos.y})`}
+                          >
+                            {s.label}
+                          </text>
+                        </g>
+                      )
+                    })}
+                    <circle
+                      cx="120"
+                      cy="120"
+                      r="20"
+                      fill="#191C24"
+                      stroke="#F5B82E"
+                      strokeWidth="2.5"
+                    />
+                  </svg>
+                </div>
+              </div>
+
+              {wheelPhase === 'locked' && selectedGame ? (
+                <div className="roulette-result-badge">
+                  <strong>{selectedGame.name}</strong>
+                  <span>Get ready!</span>
+                </div>
+              ) : (
+                <p className="chance-prompt">
+                  {wheelPhase === 'spinning'
+                    ? 'Tap or press SPACE to stop the wheel!'
+                    : 'Selecting minigame...'}
+                </p>
+              )}
+            </div>
+          )}
 
           {stage === 'intro' && (
             <div className="mg-intro">
-              <h3 className="mg-title">{minigame.name}</h3>
-              <p className="mg-desc">{minigame.tagline}</p>
+              <h3 className="mg-title">{activeGame.name}</h3>
+              <p className="mg-desc">{activeGame.tagline}</p>
 
               <div className="mg-payout-strip" aria-label="Coin payouts">
                 {players.map((_, idx) => {

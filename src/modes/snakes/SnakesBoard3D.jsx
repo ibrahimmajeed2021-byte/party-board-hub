@@ -1,5 +1,12 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { getThemeConfig } from '../../config/themes'
+import {
+  buildBoardEnvironment,
+  createBurstSystem,
+  createMiniTileProp,
+  createRichTileTexture,
+} from '../shared/boardEnvironment3D'
 import {
   BOARD_GRID,
   getActiveConnections,
@@ -31,6 +38,16 @@ const GLOW_RING_TYPES = new Set([
   'shop',
   'item',
   'lucky',
+  'event',
+  'chanceTime',
+  'bowser',
+  'finish',
+])
+
+const BEACON_TYPES = new Set([
+  'shop',
+  'item',
+  'event',
   'chanceTime',
   'bowser',
   'finish',
@@ -68,73 +85,44 @@ function getPawnSlotOffset(slotIdx, total) {
 }
 
 function createTileTexture(tileNumber, tileType) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 256
-  const ctx = canvas.getContext('2d')
   const theme = TILE_THEME[tileType] || TILE_THEME.normal
-
-  // Base fill
-  ctx.fillStyle = theme.bg
-  ctx.fillRect(0, 0, 256, 256)
-
-  // Subtle inner frame
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)'
-  ctx.lineWidth = 6
-  ctx.strokeRect(10, 10, 236, 236)
-
-  // Accent top bar for special spaces
-  if (tileType !== 'normal') {
-    ctx.fillStyle = theme.accent
-    ctx.fillRect(10, 10, 236, 12)
-  }
-
-  // Tile number (top-left)
-  ctx.fillStyle = 'rgba(243, 244, 246, 0.88)'
-  ctx.font = '700 44px -apple-system, BlinkMacSystemFont, Inter, sans-serif'
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'top'
-  ctx.fillText(String(tileNumber), 24, 30)
-
-  // Center tag / emblem
-  if (theme.tag) {
-    ctx.fillStyle = theme.accent
-    ctx.font =
-      theme.tag.length <= 3
-        ? '800 58px -apple-system, BlinkMacSystemFont, Inter, sans-serif'
-        : '800 40px -apple-system, BlinkMacSystemFont, Inter, sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(theme.tag, 128, 154)
-  }
-
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 4
-  return tex
+  return createRichTileTexture({
+    size: 256,
+    tileNumber,
+    tileType,
+    bg: theme.bg,
+    accent: theme.accent,
+    tag: theme.tag,
+  })
 }
 
 function createPawnMesh(variant, hexColor) {
   const group = new THREE.Group()
   const bodyMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(hexColor),
-    roughness: 0.38,
-    metalness: 0.12,
+    roughness: 0.28,
+    metalness: 0.18,
   })
   const darkMat = new THREE.MeshStandardMaterial({
     color: 0x111318,
-    roughness: 0.6,
-    metalness: 0.2,
+    roughness: 0.5,
+    metalness: 0.25,
   })
   const goldMat = new THREE.MeshStandardMaterial({
     color: 0xf5b82e,
-    roughness: 0.3,
-    metalness: 0.55,
+    roughness: 0.24,
+    metalness: 0.65,
+  })
+  const glowMat = new THREE.MeshStandardMaterial({
+    color: 0xe0f2fe,
+    emissive: 0x38bdf8,
+    emissiveIntensity: 0.55,
+    roughness: 0.2,
   })
 
-  // Ground pedestal
+  // Ground pedestal + metallic bevelled trim ring
   const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.38, 0.16, 18),
+    new THREE.CylinderGeometry(0.32, 0.39, 0.16, 20),
     bodyMat,
   )
   base.position.y = 0.08
@@ -142,67 +130,95 @@ function createPawnMesh(variant, hexColor) {
   base.receiveShadow = true
   group.add(base)
 
-  // Tapered torso
+  const trimRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.35, 0.032, 10, 24),
+    goldMat,
+  )
+  trimRing.rotation.x = Math.PI / 2
+  trimRing.position.y = 0.16
+  group.add(trimRing)
+
+  // Tapered torso + collar
   const torso = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.3, 0.56, 16),
+    new THREE.CylinderGeometry(0.18, 0.3, 0.56, 18),
     bodyMat,
   )
   torso.position.y = 0.44
   torso.castShadow = true
   group.add(torso)
 
+  const collar = new THREE.Mesh(
+    new THREE.TorusGeometry(0.2, 0.035, 8, 20),
+    darkMat,
+  )
+  collar.rotation.x = Math.PI / 2
+  collar.position.y = 0.7
+  group.add(collar)
+
   const v = variant % 4
 
   if (v === 0) {
     // Crowned Knight
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), bodyMat)
-    head.position.y = 0.88
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 16), bodyMat)
+    head.position.y = 0.89
     head.castShadow = true
     group.add(head)
 
     const crown = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.2, 0.16, 0.14, 6),
+      new THREE.CylinderGeometry(0.21, 0.16, 0.15, 6),
       goldMat,
     )
-    crown.position.y = 1.13
+    crown.position.y = 1.15
     crown.castShadow = true
     group.add(crown)
+
+    const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), glowMat)
+    jewel.position.set(0, 1.17, 0.17)
+    group.add(jewel)
   } else if (v === 1) {
     // Cat / Fox ears
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), bodyMat)
-    head.position.y = 0.88
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 16), bodyMat)
+    head.position.y = 0.89
     head.castShadow = true
     group.add(head)
 
-    const earGeo = new THREE.ConeGeometry(0.09, 0.24, 8)
+    const earGeo = new THREE.ConeGeometry(0.095, 0.27, 8)
     const earL = new THREE.Mesh(earGeo, bodyMat)
-    earL.position.set(-0.14, 1.12, 0)
-    earL.rotation.z = 0.25
+    earL.position.set(-0.14, 1.15, 0)
+    earL.rotation.z = 0.28
     earL.castShadow = true
     group.add(earL)
 
     const earR = new THREE.Mesh(earGeo, bodyMat)
-    earR.position.set(0.14, 1.12, 0)
-    earR.rotation.z = -0.25
+    earR.position.set(0.14, 1.15, 0)
+    earR.rotation.z = -0.28
     earR.castShadow = true
     group.add(earR)
   } else if (v === 2) {
     // Star Mage Hat
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), bodyMat)
-    head.position.y = 0.86
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 16), bodyMat)
+    head.position.y = 0.87
     head.castShadow = true
     group.add(head)
 
     const brim = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.34, 0.34, 0.05, 16),
+      new THREE.CylinderGeometry(0.36, 0.36, 0.05, 18),
       bodyMat,
     )
-    brim.position.y = 1.02
+    brim.position.y = 1.03
     brim.castShadow = true
     group.add(brim)
 
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.44, 14), bodyMat)
-    hat.position.y = 1.24
+    const hatBand = new THREE.Mesh(
+      new THREE.TorusGeometry(0.21, 0.028, 8, 20),
+      goldMat,
+    )
+    hatBand.rotation.x = Math.PI / 2
+    hatBand.position.y = 1.08
+    group.add(hatBand)
+
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.46, 16), bodyMat)
+    hat.position.y = 1.27
     hat.castShadow = true
     group.add(hat)
   } else {
@@ -211,49 +227,49 @@ function createPawnMesh(variant, hexColor) {
       new THREE.BoxGeometry(0.44, 0.38, 0.4),
       bodyMat,
     )
-    head.position.y = 0.9
+    head.position.y = 0.91
     head.castShadow = true
     group.add(head)
 
     const visor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34, 0.14, 0.08),
-      darkMat,
+      new THREE.BoxGeometry(0.34, 0.14, 0.09),
+      glowMat,
     )
-    visor.position.set(0, 0.91, 0.19)
+    visor.position.set(0, 0.92, 0.19)
     group.add(visor)
 
     const stem = new THREE.Mesh(
       new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8),
       darkMat,
     )
-    stem.position.y = 1.16
+    stem.position.y = 1.17
     group.add(stem)
 
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), goldMat)
-    bulb.position.y = 1.27
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), goldMat)
+    bulb.position.y = 1.29
     group.add(bulb)
   }
 
   // Subtle eye dots on non-bot variants facing +Z
   if (v !== 3) {
-    const eyeGeo = new THREE.SphereGeometry(0.035, 8, 8)
+    const eyeGeo = new THREE.SphereGeometry(0.036, 8, 8)
     const eyeL = new THREE.Mesh(eyeGeo, darkMat)
-    eyeL.position.set(-0.08, 0.9, 0.21)
+    eyeL.position.set(-0.08, 0.91, 0.215)
     group.add(eyeL)
 
     const eyeR = new THREE.Mesh(eyeGeo, darkMat)
-    eyeR.position.set(0.08, 0.9, 0.21)
+    eyeR.position.set(0.08, 0.91, 0.215)
     group.add(eyeR)
   }
 
-  // Active turn ring (hidden unless active)
+  // Active turn ring + soft halo
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.44, 0.56, 28),
+    new THREE.RingGeometry(0.45, 0.59, 32),
     new THREE.MeshBasicMaterial({
       color: 0xf5b82e,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.92,
     }),
   )
   ring.rotation.x = -Math.PI / 2
@@ -396,10 +412,15 @@ export default function SnakesBoard3D({
   boardFlipped,
   cameraMode,
   boardCoins = [],
+  theme = 'obsidian',
+  fxEvent = null,
 }) {
   const containerRef = useRef(null)
   const sceneRef = useRef(null)
   const connectionsRef = useRef(null)
+  const burstRef = useRef(null)
+  const shakeRef = useRef(0)
+  const flyInActiveRef = useRef(true)
   const pawnEntriesRef = useRef(new Map())
   const coinEntriesRef = useRef(new Map()) // tileId -> { mesh, spawnTime }
 
@@ -408,6 +429,10 @@ export default function SnakesBoard3D({
   const playersRef = useRef(players)
 
   useEffect(() => {
+    // Toggling camera skips any in-progress opening fly-in cleanly
+    if (cameraModeRef.current !== cameraMode) {
+      flyInActiveRef.current = false
+    }
     cameraModeRef.current = cameraMode
   }, [cameraMode])
 
@@ -419,23 +444,27 @@ export default function SnakesBoard3D({
     playersRef.current = players
   }, [players])
 
-  // Initialize Three.js world once
+  // Initialize Three.js world (rebuilds cleanly when theme changes)
   useEffect(() => {
     const container = containerRef.current
     if (!container) return undefined
     const pawnEntries = pawnEntriesRef.current
     const coinEntries = coinEntriesRef.current
+    const cfg = getThemeConfig(theme)
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color('#111318')
-    scene.fog = new THREE.FogExp2('#111318', 0.0155)
+    scene.background = new THREE.Color(cfg.bgHex)
+    scene.fog = new THREE.FogExp2(cfg.bgHex, cfg.fogDensity)
     sceneRef.current = scene
 
     const width = container.clientWidth || 560
     const height = container.clientHeight || 480
 
-    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 120)
-    camera.position.set(0, 17.5, 14)
+    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 150)
+    camera.position.set(14, 22, 18)
+    flyInActiveRef.current = true
+    const flyInStartMs = performance.now()
+    const FLY_IN_MS = 1400
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -447,11 +476,11 @@ export default function SnakesBoard3D({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     container.appendChild(renderer.domElement)
 
-    // Lighting
-    const hemi = new THREE.HemisphereLight(0xe2e8f0, 0x161922, 0.8)
+    // Themed Lighting
+    const hemi = new THREE.HemisphereLight(cfg.hemiSky, cfg.hemiGround, 0.82)
     scene.add(hemi)
 
-    const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.35)
+    const keyLight = new THREE.DirectionalLight(cfg.keyColor, cfg.keyIntensity)
     keyLight.position.set(11, 19, 13)
     keyLight.castShadow = true
     keyLight.shadow.mapSize.set(1024, 1024)
@@ -465,26 +494,20 @@ export default function SnakesBoard3D({
     keyLight.shadow.bias = -0.0005
     scene.add(keyLight)
 
-    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.42)
+    const rimLight = new THREE.DirectionalLight(
+      cfg.rimLightColor,
+      cfg.rimLightIntensity,
+    )
     rimLight.position.set(-12, 10, -12)
     scene.add(rimLight)
 
-    // Tabletop Ground & Beveled Base Slab
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(72, 72),
-      new THREE.MeshStandardMaterial({ color: 0x0e1015, roughness: 0.95 }),
-    )
-    ground.rotation.x = -Math.PI / 2
-    ground.position.y = -0.82
-    ground.receiveShadow = true
-    scene.add(ground)
-
+    // Tabletop Beveled Base Slab
     const plinth = new THREE.Mesh(
       new THREE.BoxGeometry(19.6, 0.72, 19.6),
       new THREE.MeshStandardMaterial({
-        color: 0x13161e,
-        roughness: 0.82,
-        metalness: 0.14,
+        color: cfg.plinthColor,
+        roughness: 0.8,
+        metalness: 0.16,
       }),
     )
     plinth.position.y = -0.46
@@ -495,14 +518,56 @@ export default function SnakesBoard3D({
     const rimSlab = new THREE.Mesh(
       new THREE.BoxGeometry(18.8, 0.22, 18.8),
       new THREE.MeshStandardMaterial({
-        color: 0x1c212c,
-        roughness: 0.7,
-        metalness: 0.18,
+        color: cfg.rimColor,
+        roughness: 0.68,
+        metalness: 0.2,
       }),
     )
     rimSlab.position.y = -0.05
     rimSlab.receiveShadow = true
     scene.add(rimSlab)
+
+    // 4 Sculpted Corner Diorama Lantern Pillars
+    const pillarMat = new THREE.MeshStandardMaterial({
+      color: cfg.pillarColor,
+      roughness: 0.55,
+      metalness: 0.25,
+    })
+    const lanternMat = new THREE.MeshStandardMaterial({
+      color: cfg.lanternColor,
+      emissive: cfg.lanternColor,
+      emissiveIntensity: 0.75,
+      roughness: 0.2,
+    })
+    const pillarGeo = new THREE.CylinderGeometry(0.32, 0.42, 1.35, 8)
+    const capGeo = new THREE.CylinderGeometry(0.4, 0.34, 0.16, 8)
+    const orbGeo = new THREE.SphereGeometry(0.24, 14, 12)
+
+    const corners = [
+      [-9.55, -9.55],
+      [9.55, -9.55],
+      [-9.55, 9.55],
+      [9.55, 9.55],
+    ]
+    for (const [cx, cz] of corners) {
+      const pillar = new THREE.Mesh(pillarGeo, pillarMat)
+      pillar.position.set(cx, 0.28, cz)
+      pillar.castShadow = true
+      scene.add(pillar)
+
+      const cap = new THREE.Mesh(capGeo, pillarMat)
+      cap.position.set(cx, 1.0, cz)
+      scene.add(cap)
+
+      const orb = new THREE.Mesh(orbGeo, lanternMat)
+      orb.position.set(cx, 1.24, cz)
+      scene.add(orb)
+    }
+
+    // Shared 3D Surrounding Diorama Environment & Burst Particle Pool
+    const env = buildBoardEnvironment(scene, theme, 9.8)
+    const burstSystem = createBurstSystem(scene)
+    burstRef.current = burstSystem
 
     // 64 Extruded 3D Tiles
     const tileGeo = new THREE.BoxGeometry(TILE_SIZE, TILE_HEIGHT, TILE_SIZE)
@@ -512,6 +577,9 @@ export default function SnakesBoard3D({
       metalness: 0.1,
     })
     const specialRings = []
+    const beacons = []
+    const miniProps = []
+    const beaconGeo = new THREE.CylinderGeometry(0.82, 0.9, 0.44, 16, 1, true)
 
     for (const tile of BOARD_GRID.flat()) {
       const topTex = createTileTexture(tile.number, tile.type)
@@ -536,13 +604,13 @@ export default function SnakesBoard3D({
       scene.add(mesh)
 
       if (GLOW_RING_TYPES.has(tile.type)) {
-        const theme = TILE_THEME[tile.type]
+        const themeTile = TILE_THEME[tile.type]
         const ringMesh = new THREE.Mesh(
           new THREE.RingGeometry(0.84, 0.94, 4),
           new THREE.MeshBasicMaterial({
-            color: new THREE.Color(theme.accent),
+            color: new THREE.Color(themeTile.accent),
             transparent: true,
-            opacity: 0.45,
+            opacity: 0.48,
             side: THREE.DoubleSide,
           }),
         )
@@ -551,6 +619,30 @@ export default function SnakesBoard3D({
         ringMesh.position.set(pos.x, BOARD_TOP_Y + 0.015, pos.z)
         scene.add(ringMesh)
         specialRings.push(ringMesh)
+      }
+
+      if (BEACON_TYPES.has(tile.type)) {
+        const themeTile = TILE_THEME[tile.type]
+        const beaconMesh = new THREE.Mesh(
+          beaconGeo,
+          new THREE.MeshBasicMaterial({
+            color: new THREE.Color(themeTile.accent),
+            transparent: true,
+            opacity: 0.16,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          }),
+        )
+        beaconMesh.position.set(pos.x, BOARD_TOP_Y + 0.22, pos.z)
+        scene.add(beaconMesh)
+        beacons.push(beaconMesh)
+      }
+
+      const miniProp = createMiniTileProp(tile.type, pos, BOARD_TOP_Y, 1)
+      if (miniProp) {
+        scene.add(miniProp.mesh)
+        miniProps.push(miniProp)
       }
     }
 
@@ -579,13 +671,27 @@ export default function SnakesBoard3D({
 
     function animate() {
       rafId = requestAnimationFrame(animate)
-      const elapsed = clock.getElapsedTime()
+      const dt = Math.min(0.05, clock.getDelta())
+      const elapsed = clock.elapsedTime
       const nowMs = performance.now()
 
-      // Subtle pulse on special space border rings
+      env.update(elapsed)
+      burstSystem.update(dt)
+
+      // Subtle pulse on special space border rings & 3D beacons
       const pulse = 0.34 + Math.sin(elapsed * 2.6) * 0.14
       for (const r of specialRings) {
         r.material.opacity = pulse
+      }
+      const beaconOpacity = 0.12 + Math.sin(elapsed * 2.2) * 0.06
+      for (const b of beacons) {
+        b.material.opacity = beaconOpacity
+      }
+
+      // Spin & bob miniature 3D tile icons
+      for (const mp of miniProps) {
+        mp.mesh.rotation.y = elapsed * 1.9 + mp.phase
+        mp.mesh.position.y = mp.baseY + Math.sin(elapsed * 2.8 + mp.phase) * 0.08
       }
 
       // Spin & bounce physical 3D Coin Shower coins
@@ -641,21 +747,54 @@ export default function SnakesBoard3D({
         }
       }
 
-      // Dynamic Mario Party Follow vs Overview Camera
-      if (cameraModeRef.current === 'follow' && activePawnPos) {
-        const clampedX = THREE.MathUtils.clamp(activePawnPos.x, -7.2, 7.2)
-        const clampedZ = THREE.MathUtils.clamp(activePawnPos.z, -7.2, 7.6)
-        desiredCamPos.set(clampedX * 0.88, 7.2, clampedZ + 7.4)
-        desiredLook.set(clampedX, 0.55, clampedZ - 0.5)
-      } else {
-        // Grand angled tabletop overview
+      // Cinematic Opening Fly-In (~1.4s) -> Smooth Follow / Overview Camera
+      if (flyInActiveRef.current) {
+        const ft = Math.min(1, (nowMs - flyInStartMs) / FLY_IN_MS)
+        const ease = 1 - Math.pow(1 - ft, 3)
+        const sweepAngle = (1 - ease) * 0.85
         const isPortrait = camera.aspect < 0.92
-        desiredCamPos.set(0, isPortrait ? 23.5 : 18.2, isPortrait ? 16.5 : 13.8)
-        desiredLook.set(0, 0, 0.4)
+        const endY = isPortrait ? 23.5 : 18.2
+        const endZ = isPortrait ? 16.5 : 13.8
+        const r = THREE.MathUtils.lerp(24, endZ, ease)
+        camera.position.set(
+          Math.sin(sweepAngle) * r,
+          THREE.MathUtils.lerp(24, endY, ease),
+          Math.cos(sweepAngle) * r,
+        )
+        lookTarget.set(0, 0.2, 0.2)
+        if (ft >= 1) {
+          flyInActiveRef.current = false
+        }
+      } else {
+        if (cameraModeRef.current === 'follow' && activePawnPos) {
+          const clampedX = THREE.MathUtils.clamp(activePawnPos.x, -7.2, 7.2)
+          const clampedZ = THREE.MathUtils.clamp(activePawnPos.z, -7.2, 7.6)
+          desiredCamPos.set(clampedX * 0.88, 7.2, clampedZ + 7.4)
+          desiredLook.set(clampedX, 0.55, clampedZ - 0.5)
+        } else {
+          const isPortrait = camera.aspect < 0.92
+          desiredCamPos.set(
+            0,
+            isPortrait ? 23.5 : 18.2,
+            isPortrait ? 16.5 : 13.8,
+          )
+          desiredLook.set(0, 0, 0.4)
+        }
+
+        camera.position.lerp(desiredCamPos, 0.08)
+        lookTarget.lerp(desiredLook, 0.1)
       }
 
-      camera.position.lerp(desiredCamPos, 0.08)
-      lookTarget.lerp(desiredLook, 0.1)
+      // Subtle decaying impact camera shake
+      if (shakeRef.current > 0.005) {
+        const mag = shakeRef.current * 0.36
+        camera.position.x += (Math.random() - 0.5) * mag
+        camera.position.y += (Math.random() - 0.5) * mag * 0.7
+        shakeRef.current *= Math.pow(0.025, dt)
+      } else {
+        shakeRef.current = 0
+      }
+
       camera.lookAt(lookTarget)
 
       renderer.render(scene, camera)
@@ -668,6 +807,9 @@ export default function SnakesBoard3D({
       resizeObserver.disconnect()
       pawnEntries.clear()
       coinEntries.clear()
+      env.dispose()
+      burstSystem.dispose()
+      burstRef.current = null
       disposeObjectTree(scene)
       renderer.dispose()
       if (renderer.domElement.parentNode === container) {
@@ -676,7 +818,7 @@ export default function SnakesBoard3D({
       sceneRef.current = null
       connectionsRef.current = null
     }
-  }, [])
+  }, [theme])
 
   // Rebuild 3D ladders & snakes when boardFlipped toggles
   useEffect(() => {
@@ -689,7 +831,7 @@ export default function SnakesBoard3D({
     const nextGroup = buildConnectionsGroup(boardFlipped)
     scene.add(nextGroup)
     connectionsRef.current = nextGroup
-  }, [boardFlipped])
+  }, [boardFlipped, theme])
 
   // Sync player pawns & trigger smooth parabolic hops / slides
   useEffect(() => {
@@ -760,7 +902,7 @@ export default function SnakesBoard3D({
         entry.lastTile = p.position
       }
     })
-  }, [players, slidingPlayerId])
+  }, [players, slidingPlayerId, theme])
 
   // Sync physical 3D Coin Shower coins
   useEffect(() => {
@@ -772,6 +914,9 @@ export default function SnakesBoard3D({
 
     for (const [tileId, entry] of map.entries()) {
       if (!activeIds.has(tileId)) {
+        if (burstRef.current) {
+          burstRef.current.spawnBurst(entry.mesh.position, 0xf5b82e, 14)
+        }
         scene.remove(entry.mesh)
         disposeObjectTree(entry.mesh)
         map.delete(tileId)
@@ -802,7 +947,22 @@ export default function SnakesBoard3D({
         phase: Math.random() * Math.PI * 2,
       })
     }
-  }, [boardCoins])
+  }, [boardCoins, theme])
+
+  // Trigger 3D burst particles + impact shake on game events
+  useEffect(() => {
+    if (!fxEvent) return
+    if (fxEvent.tileId && burstRef.current) {
+      burstRef.current.spawnBurst(
+        tileToWorld(fxEvent.tileId),
+        fxEvent.color || 0xf5b82e,
+        fxEvent.count || 16,
+      )
+    }
+    if (fxEvent.shake) {
+      shakeRef.current = Math.min(1, shakeRef.current + fxEvent.shake)
+    }
+  }, [fxEvent])
 
   return (
     <div

@@ -1,6 +1,26 @@
 import { useState } from 'react'
+import {
+  BOARD_THEME_LIST,
+  loadSavedTheme,
+  saveTheme,
+} from '../config/themes'
 import { CPU_DIFFICULTIES } from '../engine/cpuAI'
-import { DiceIcon, LadderIcon, SnakeIcon, TargetIcon } from './Icons'
+import { DiceIcon, LadderIcon, SnakeIcon, StarIcon, TargetIcon } from './Icons'
+
+const PARTY_BOARDS = [
+  { id: 'skylineSpire', name: 'Skyline Spire', playable: true },
+  { id: 'tidepoolAtoll', name: 'Tidepool Atoll', playable: false, badge: 'M4.5' },
+  { id: 'gildedExpress', name: 'Gilded Express', playable: false, badge: 'M4.5' },
+]
+
+const PARTY_TURN_OPTIONS = [10, 15, 20, 25, 30, 50, 100]
+
+const PARTY_PACK_OPTIONS = [
+  { id: 'all', label: 'All' },
+  { id: 'family', label: 'Family' },
+  { id: 'action', label: 'Action' },
+  { id: 'pro', label: 'Pro' },
+]
 
 const PLAYER_COLORS = [
   { id: 'coral', name: 'Coral', hex: '#F26457' },
@@ -18,8 +38,28 @@ const DEFAULT_PLAYERS = [
   { id: 'p4', name: 'CPU 4', color: '#F5B82E', type: 'cpu', difficulty: 'hard' },
 ]
 
-export default function MainMenu({ initialPlayers, onStartGame }) {
-  const [selectedMode, setSelectedMode] = useState('snakes')
+export default function MainMenu({
+  initialPlayers,
+  initialTheme,
+  initialPartyOptions,
+  onStartGame,
+}) {
+  const [selectedMode, setSelectedMode] = useState('party')
+  const [selectedTheme, setSelectedTheme] = useState(
+    () => initialTheme || loadSavedTheme(),
+  )
+  const [partyBoard, setPartyBoard] = useState(
+    initialPartyOptions?.board || 'skylineSpire',
+  )
+  const [partyTurns, setPartyTurns] = useState(
+    initialPartyOptions?.maxTurns || 15,
+  )
+  const [partyPack, setPartyPack] = useState(
+    initialPartyOptions?.minigamePack || 'all',
+  )
+  const [partyBonusStars, setPartyBonusStars] = useState(
+    initialPartyOptions?.bonusStars !== false,
+  )
   const [playerCount, setPlayerCount] = useState(
     initialPlayers?.length >= 2 && initialPlayers?.length <= 4
       ? initialPlayers.length
@@ -72,6 +112,11 @@ export default function MainMenu({ initialPlayers, onStartGame }) {
     })
   }
 
+  function handleSelectTheme(themeId) {
+    setSelectedTheme(themeId)
+    saveTheme(themeId)
+  }
+
   function handleStart() {
     const sanitized = activePlayers.map((p, idx) => ({
       ...p,
@@ -79,7 +124,12 @@ export default function MainMenu({ initialPlayers, onStartGame }) {
         p.name.trim() ||
         (p.type === 'cpu' ? `CPU ${idx + 1}` : `Player ${idx + 1}`),
     }))
-    onStartGame(selectedMode, sanitized)
+    onStartGame(selectedMode, sanitized, selectedTheme, {
+      board: partyBoard,
+      maxTurns: partyTurns,
+      minigamePack: partyPack,
+      bonusStars: partyBonusStars,
+    })
   }
 
   return (
@@ -101,7 +151,25 @@ export default function MainMenu({ initialPlayers, onStartGame }) {
             <h2 id="mode-heading">Game Mode</h2>
           </div>
 
-          <div className="mode-cards">
+          <div className="mode-cards mode-cards--three">
+            <button
+              type="button"
+              className={`mode-card ${selectedMode === 'party' ? 'mode-card--selected' : ''}`}
+              onClick={() => setSelectedMode('party')}
+            >
+              <div className="mode-card-top">
+                <span className="mode-icon-pair">
+                  <StarIcon size={18} />
+                </span>
+                <span className="status-badge status-badge--live">Playable</span>
+              </div>
+              <h3 className="mode-title">Party Mode</h3>
+              <p className="mode-desc">
+                Classic Star-hunting on multi-tier 3D boards with junctions,
+                team minigame roulette, and Bonus Stars.
+              </p>
+            </button>
+
             <button
               type="button"
               className={`mode-card ${selectedMode === 'snakes' ? 'mode-card--selected' : ''}`}
@@ -116,7 +184,8 @@ export default function MainMenu({ initialPlayers, onStartGame }) {
               </div>
               <h3 className="mode-title">Snakes &amp; Ladders</h3>
               <p className="mode-desc">
-                64-tile board with Item Shops, 6 tactical items, special spaces, and end-of-round minigames.
+                64-tile board with Item Shops, tactical items, special spaces,
+                and end-of-round minigames.
               </p>
             </button>
 
@@ -139,6 +208,107 @@ export default function MainMenu({ initialPlayers, onStartGame }) {
                 captures, shops, and round minigames.
               </p>
             </button>
+          </div>
+
+          {selectedMode === 'party' && (
+            <div className="party-setup-box">
+              <div className="party-setup-group">
+                <div className="theme-picker-label">Board</div>
+                <div className="party-pill-row" role="group" aria-label="Party board">
+                  {PARTY_BOARDS.map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      disabled={!b.playable}
+                      className={`party-opt-pill ${partyBoard === b.id ? 'is-selected' : ''} ${!b.playable ? 'is-locked' : ''}`}
+                      onClick={() => b.playable && setPartyBoard(b.id)}
+                    >
+                      <span>{b.name}</span>
+                      {b.badge && <em className="party-lock-tag">{b.badge}</em>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="party-setup-group">
+                <div className="theme-picker-label">Turns</div>
+                <div className="party-pill-row" role="group" aria-label="Turn count">
+                  {PARTY_TURN_OPTIONS.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`party-opt-pill party-opt-pill--sm tabular ${partyTurns === t ? 'is-selected' : ''}`}
+                      onClick={() => setPartyTurns(t)}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="party-setup-inline">
+                <div className="party-setup-group">
+                  <div className="theme-picker-label">Minigame Pack</div>
+                  <div className="party-pill-row" role="group" aria-label="Minigame pack">
+                    {PARTY_PACK_OPTIONS.map((pk) => (
+                      <button
+                        key={pk.id}
+                        type="button"
+                        className={`party-opt-pill party-opt-pill--sm ${partyPack === pk.id ? 'is-selected' : ''}`}
+                        onClick={() => setPartyPack(pk.id)}
+                      >
+                        {pk.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="party-setup-group">
+                  <div className="theme-picker-label">Bonus Stars</div>
+                  <div className="party-pill-row" role="group" aria-label="Bonus stars">
+                    <button
+                      type="button"
+                      className={`party-opt-pill party-opt-pill--sm ${partyBonusStars ? 'is-selected' : ''}`}
+                      onClick={() => setPartyBonusStars(true)}
+                    >
+                      On
+                    </button>
+                    <button
+                      type="button"
+                      className={`party-opt-pill party-opt-pill--sm ${!partyBonusStars ? 'is-selected' : ''}`}
+                      onClick={() => setPartyBonusStars(false)}
+                    >
+                      Off
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="theme-picker-block">
+            <div className="theme-picker-label">3D Board Environment</div>
+            <div className="theme-pills" role="group" aria-label="Board theme">
+              {BOARD_THEME_LIST.map((theme) => (
+                <button
+                  key={theme.id}
+                  type="button"
+                  className={`theme-pill ${selectedTheme === theme.id ? 'is-selected' : ''}`}
+                  onClick={() => handleSelectTheme(theme.id)}
+                >
+                  <span
+                    className="theme-swatch"
+                    style={{
+                      background: `linear-gradient(135deg, ${theme.swatch[0]} 50%, ${theme.swatch[1]} 50%)`,
+                    }}
+                  />
+                  <span className="theme-pill-text">
+                    <strong>{theme.name}</strong>
+                    <span>{theme.tagline}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -250,9 +420,11 @@ export default function MainMenu({ initialPlayers, onStartGame }) {
         >
           <DiceIcon size={18} />
           <span>
-            {selectedMode === 'ludo'
-              ? 'Start Ludo Party'
-              : 'Start Snakes & Ladders'}
+            {selectedMode === 'party'
+              ? `Start Party Mode (${partyTurns} Turns)`
+              : selectedMode === 'ludo'
+                ? 'Start Ludo Party'
+                : 'Start Snakes & Ladders'}
           </span>
         </button>
       </footer>

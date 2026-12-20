@@ -131,8 +131,8 @@ export default function ItemMinigameModal({
     const t = setTimeout(() => {
       const won = Math.random() < cpuWinChance
       const picked = won ? featuredItem : null
-      finishWith(resolveReward(player, picked), 900)
-    }, 650)
+      finishWith(resolveReward(player, picked), 1150)
+    }, 620)
     return () => clearTimeout(t)
   }, [player, isCpu, cpuWinChance, featuredItem, finishWith])
 
@@ -335,8 +335,17 @@ export default function ItemMinigameModal({
                 {gameKind === 'shuffle' ? 'Item Shuffle' : 'Target Challenge'}...
               </p>
             ) : (
-              <div className="roulette-result-badge">
-                <strong>{result.headline}</strong>
+              <div className="roulette-result-badge item-cpu-result">
+                <span className="shop-item-pedestal">
+                  {result.wonItemId ? (
+                    <ItemIcon itemId={result.wonItemId} size={20} />
+                  ) : (
+                    <CoinIcon size={20} />
+                  )}
+                </span>
+                <strong>
+                  {player.name}: {result.headline}
+                </strong>
                 <span>{result.summary}</span>
               </div>
             )}

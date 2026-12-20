@@ -365,6 +365,30 @@ export function GiftIcon({ size = 16, className = '' }) {
   )
 }
 
+export function StarIcon({ size = 16, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M12 2.8l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.7 6.6 19.6l1-6.1-4.4-4.3 6.1-.9L12 2.8Z"
+        fill="#F5B82E"
+        stroke="#C98A0E"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function CameraIcon({ size = 16, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <rect x="3" y="7" width="18" height="12" rx="2.5" stroke="currentColor" strokeWidth="2" />
+      <circle cx="12" cy="13" r="3" stroke="currentColor" strokeWidth="2" />
+      <path d="M8.5 7l1.2-2h4.6l1.2 2" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 export function SpaceIcon({ type, size = 14, className = '' }) {
   switch (type) {
     case 'start':
