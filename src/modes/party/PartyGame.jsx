@@ -40,33 +40,63 @@ import {
 } from '../../engine/sound'
 import {
   determinePartyMatchup,
+  DISCOUNTED_STAR_COST,
   EXPRESS_LIFT_COST,
   getAlignmentForSpaceType,
-  getNextOptionsForNode,
-  pickNextStarNode,
-  shortestDistanceToNode,
-  SKYLINE_NODE_MAP,
-  SKYLINE_SPIRE_NODES,
+  getCabooseKnockbackNode,
+  getPartyBoard,
+  shiftNodeByCar,
   STAR_COST,
-} from './boards/skylineSpire'
+} from './boards'
 import PartyBoard3D from './PartyBoard3D'
 
 const CAMERA_STORAGE_KEY = 'pbh_camera_mode'
 
 const PARTY_SHOP_ITEMS = getShopItemsForMode('party')
 
-const POWER_SURGE_OUTCOME = {
-  id: 'event_power_surge',
-  title: 'POWER SURGE!',
-  description:
-    'The golden Skybridge shortcut (Plaza 16 → Rooftop 25) is unlocked for 1 round!',
-}
-
-const COIN_SHOWER_OUTCOME = {
-  id: 'event_coin_shower',
-  title: 'COIN SHOWER!',
-  description:
-    '9 spinning gold coins are dropping across Skyline Spire! Collect them as you move.',
+const BOARD_EVENT_OUTCOMES = {
+  skylineSpire: [
+    {
+      id: 'event_power_surge',
+      title: 'POWER SURGE!',
+      description:
+        'The golden Skybridge shortcut (Plaza 16 → Rooftop 25) is unlocked for 1 round!',
+    },
+    {
+      id: 'event_coin_shower',
+      title: 'COIN SHOWER!',
+      description:
+        '9 spinning gold coins are dropping across Skyline Spire! Collect them as you move.',
+    },
+  ],
+  tidepoolAtoll: [
+    {
+      id: 'event_wave_wash',
+      title: 'WAVE WASH!',
+      description:
+        'The Tide flips immediately AND the Star Pedestal drops to 15 coins for 1 round!',
+    },
+    {
+      id: 'event_coin_shower',
+      title: 'SHOAL TREASURE!',
+      description:
+        '9 spinning gold coins wash up across the Tidepool Atoll shoals!',
+    },
+  ],
+  gildedExpress: [
+    {
+      id: 'event_ticket_check',
+      title: 'TICKET CHECK!',
+      description:
+        'Engine Car passengers earn +8 coins! Caboose stowaways get bumped back 2 tiles!',
+    },
+    {
+      id: 'event_car_shift',
+      title: 'CAR SHIFT!',
+      description:
+        'The conductor uncouples the train! Passengers shift cars, shaking up the race to the Star!',
+    },
+  ],
 }
 
 function loadCameraMode() {
@@ -96,6 +126,15 @@ function createInitialPlayers(configs) {
   }))
 }
 
+function createInitialGimmickState() {
+  return {
+    powerSurgeRounds: 0,
+    tide: 'low', // 'low' | 'high'
+    starDiscountRounds: 0,
+    carShiftCount: 0,
+  }
+}
+
 function groupOwnedItems(itemIds) {
   const map = new Map()
   for (const id of itemIds || []) {
@@ -115,17 +154,13 @@ function rankPartyPlayers(players) {
   })
 }
 
-function choosePartyCpuItem(player, allPlayers, starNodeId, powerSurgeActive) {
+function choosePartyCpuItem(player, allPlayers, board, starNodeId, gimmick) {
   if (!player.items || player.items.length === 0) return null
   const diff = player.difficulty || 'normal'
   const useChance = diff === 'hard' ? 0.85 : diff === 'normal' ? 0.55 : 0.3
   if (Math.random() > useChance) return null
 
-  const distToStar = shortestDistanceToNode(
-    player.nodeId,
-    starNodeId,
-    powerSurgeActive,
-  )
+  const distToStar = board.shortestDistance(player.nodeId, starNodeId, gimmick)
 
   if (player.items.includes('customDice') && distToStar >= 1 && distToStar <= 6) {
     return { itemId: 'customDice', exactRoll: distToStar }
@@ -221,6 +256,8 @@ export default function PartyGame({
   },
   onBackToMenu,
 }) {
+  const boardId = partyOptions?.board || 'skylineSpire'
+  const board = useMemo(() => getPartyBoard(boardId), [boardId])
   const maxTurns = partyOptions?.maxTurns || 15
   const minigamePack = partyOptions?.minigamePack || 'all'
   const bonusStarsEnabled = partyOptions?.bonusStars !== false
@@ -231,10 +268,11 @@ export default function PartyGame({
   const [currentPlayerIdx, setCurrentPlayerIdx] = useState(0)
   const [round, setRound] = useState(1)
   const [phase, setPhase] = useState('ready')
-  // ready | customPick | targetPick | rolling | moving | junction | starPrompt | shop | roulette | itemMinigame | chanceTime | eventModal | minigame | bonusStars | finished
 
-  const [starNodeId, setStarNodeId] = useState(() => pickNextStarNode(null))
-  const [powerSurgeRounds, setPowerSurgeRounds] = useState(0)
+  const [starNodeId, setStarNodeId] = useState(() => board.pickNextStarNode(null))
+  const [gimmickState, setGimmickState] = useState(() =>
+    createInitialGimmickState(),
+  )
   const [boardCoins, setBoardCoins] = useState([])
   const [fxEvent, setFxEvent] = useState(null)
 
@@ -251,10 +289,10 @@ export default function PartyGame({
   const [bonusAwards, setBonusAwards] = useState([])
 
   const [statusMessage, setStatusMessage] = useState(
-    `${playerConfigs[0]?.name || 'Player 1'}'s turn — hunt the Star on Skyline Spire!`,
+    `${playerConfigs[0]?.name || 'Player 1'}'s turn — hunt the Star on ${board.name}!`,
   )
   const [activityLog, setActivityLog] = useState([
-    `Skyline Spire (${maxTurns} Turns) — reach the Golden Star with ${STAR_COST} coins!`,
+    `${board.name} (${maxTurns} Turns) — reach the Golden Star with ${STAR_COST} coins!`,
   ])
   const [itemBanner, setItemBanner] = useState(null)
   const [coinPopups, setCoinPopups] = useState([])
@@ -264,7 +302,7 @@ export default function PartyGame({
 
   const playersRef = useRef(players)
   const starNodeIdRef = useRef(starNodeId)
-  const powerSurgeRef = useRef(powerSurgeRounds > 0)
+  const gimmickRef = useRef(gimmickState)
   const boardCoinsRef = useRef(boardCoins)
   const roundRef = useRef(round)
   const currentPlayerIdxRef = useRef(currentPlayerIdx)
@@ -287,8 +325,8 @@ export default function PartyGame({
   }, [starNodeId])
 
   useEffect(() => {
-    powerSurgeRef.current = powerSurgeRounds > 0
-  }, [powerSurgeRounds])
+    gimmickRef.current = gimmickState
+  }, [gimmickState])
 
   useEffect(() => {
     boardCoinsRef.current = boardCoins
@@ -303,7 +341,10 @@ export default function PartyGame({
   }, [currentPlayerIdx])
 
   const activePlayer = players[currentPlayerIdx] || players[0]
-  const powerSurgeActive = powerSurgeRounds > 0
+  const activeStarCost =
+    boardId === 'tidepoolAtoll' && gimmickState.starDiscountRounds > 0
+      ? DISCOUNTED_STAR_COST
+      : STAR_COST
 
   const addLog = useCallback((msg) => {
     setActivityLog((prev) => [msg, ...prev].slice(0, 7))
@@ -445,16 +486,15 @@ export default function PartyGame({
 
     setCurrentPlayerIdx(nextIdx)
     setPhase('ready')
-    setStatusMessage(`${list[nextIdx].name}'s turn on Skyline Spire.`)
-  }, [])
+    setStatusMessage(`${list[nextIdx].name}'s turn on ${board.name}.`)
+  }, [board.name])
 
-  // Forward ref to allow step loop & modal callbacks to invoke each other cleanly
   const continueMovementRef = useRef(null)
 
   const resolveLandedSpace = useCallback(
     (playerId, nodeId) => {
       const player = playersRef.current.find((p) => p.id === playerId)
-      const node = SKYLINE_NODE_MAP[nodeId]
+      const node = board.nodeMap[nodeId]
       if (!player || !node) {
         advanceTurn()
         return
@@ -464,7 +504,7 @@ export default function PartyGame({
       updatePlayerById(playerId, { alignment })
 
       if (node.type === 'start' || node.type === 'shop') {
-        setStatusMessage(`${player.name} ended on ${node.label || 'Shop Plaza'}.`)
+        setStatusMessage(`${player.name} ended on ${node.label || 'Shop Space'}.`)
         setTimeout(() => {
           if (mountedRef.current) advanceTurn()
         }, 420)
@@ -523,8 +563,10 @@ export default function PartyGame({
           ...p,
           stats: { ...p.stats, eventSpaces: (p.stats?.eventSpaces || 0) + 1 },
         }))
+        const boardOutcomes =
+          BOARD_EVENT_OUTCOMES[boardId] || BOARD_EVENT_OUTCOMES.skylineSpire
         const outcome =
-          Math.random() < 0.65 ? POWER_SURGE_OUTCOME : COIN_SHOWER_OUTCOME
+          Math.random() < 0.65 ? boardOutcomes[0] : boardOutcomes[1]
         setPendingSpaceEvent({
           spaceType: 'event',
           player,
@@ -548,7 +590,7 @@ export default function PartyGame({
 
       advanceTurn()
     },
-    [addLog, adjustCoins, advanceTurn, triggerFx, updatePlayerById],
+    [addLog, adjustCoins, advanceTurn, board.nodeMap, boardId, triggerFx, updatePlayerById],
   )
 
   const performSingleStep = useCallback(
@@ -577,7 +619,6 @@ export default function PartyGame({
         `${player.name} moving… (${remaining} ${remaining === 1 ? 'step' : 'steps'} left)`,
       )
 
-      // Pick up any Coin Shower coin sitting on this node
       const coinHere = boardCoinsRef.current.find((c) => c.tileId === nextNodeId)
       if (coinHere) {
         setBoardCoins((prev) => prev.filter((c) => c.tileId !== nextNodeId))
@@ -589,24 +630,27 @@ export default function PartyGame({
       setTimeout(() => {
         if (!mountedRef.current) return
 
-        // Check Star Pedestal pass/land
         const latestPlayer = playersRef.current.find((p) => p.id === playerId)
+        const starPrice =
+          boardId === 'tidepoolAtoll' && gimmickRef.current.starDiscountRounds > 0
+            ? DISCOUNTED_STAR_COST
+            : STAR_COST
+
         if (nextNodeId === starNodeIdRef.current && latestPlayer) {
-          if (latestPlayer.coins >= STAR_COST) {
-            setPendingStarPrompt({ playerId, nodeId: nextNodeId })
+          if (latestPlayer.coins >= starPrice) {
+            setPendingStarPrompt({ playerId, nodeId: nextNodeId, cost: starPrice })
             setPhase('starPrompt')
             return
           }
           showBanner(
-            `${latestPlayer.name} needs ${STAR_COST} coins for the Star!`,
+            `${latestPlayer.name} needs ${starPrice} coins for the Star!`,
             null,
             '#f59e0b',
             1250,
           )
         }
 
-        // Check Shop pass/land
-        if (SKYLINE_NODE_MAP[nextNodeId]?.type === 'shop') {
+        if (board.nodeMap[nextNodeId]?.type === 'shop') {
           setPendingShop({ playerId, nodeId: nextNodeId })
           setPhase('shop')
           return
@@ -615,7 +659,7 @@ export default function PartyGame({
         continueMovementRef.current?.()
       }, 360)
     },
-    [addLog, adjustCoins, showBanner, triggerFx, updatePlayerById],
+    [addLog, adjustCoins, board.nodeMap, boardId, showBanner, triggerFx, updatePlayerById],
   )
 
   const continueMovement = useCallback(() => {
@@ -629,7 +673,7 @@ export default function PartyGame({
       return
     }
 
-    const options = getNextOptionsForNode(currentNodeId, powerSurgeRef.current)
+    const options = board.getNextOptions(currentNodeId, gimmickRef.current)
     if (options.length === 0) {
       moveCtxRef.current = null
       resolveLandedSpace(playerId, currentNodeId)
@@ -646,25 +690,33 @@ export default function PartyGame({
 
     if (player.type === 'cpu') {
       const affordableOpts = options.filter(
-        (opt) => !(currentNodeId === 3 && opt === 18 && player.coins < EXPRESS_LIFT_COST),
+        (opt) =>
+          !(
+            boardId === 'skylineSpire' &&
+            currentNodeId === 3 &&
+            opt === 18 &&
+            player.coins < EXPRESS_LIFT_COST
+          ),
       )
       const bestOpt = affordableOpts.reduce((best, opt) => {
-        const dOpt = shortestDistanceToNode(
+        const dOpt = board.shortestDistance(
           opt,
           starNodeIdRef.current,
-          powerSurgeRef.current,
+          gimmickRef.current,
         )
-        const dBest = shortestDistanceToNode(
+        const dBest = board.shortestDistance(
           best,
           starNodeIdRef.current,
-          powerSurgeRef.current,
+          gimmickRef.current,
         )
         return dOpt < dBest ? opt : best
       }, affordableOpts[0])
 
       setTimeout(() => {
         if (!mountedRef.current) return
-        performSingleStep(bestOpt, currentNodeId === 3 && bestOpt === 18)
+        const isLift =
+          boardId === 'skylineSpire' && currentNodeId === 3 && bestOpt === 18
+        performSingleStep(bestOpt, isLift)
       }, 420)
       return
     }
@@ -675,7 +727,7 @@ export default function PartyGame({
       options,
     })
     setPhase('junction')
-  }, [performSingleStep, resolveLandedSpace])
+  }, [board, boardId, performSingleStep, resolveLandedSpace])
 
   useEffect(() => {
     continueMovementRef.current = continueMovement
@@ -814,21 +866,19 @@ export default function PartyGame({
       if (!prompt) return
       const player = playersRef.current.find((p) => p.id === prompt.playerId)
       if (!player) return
+      const cost = prompt.cost ?? STAR_COST
 
-      if (buy && player.coins >= STAR_COST) {
-        adjustCoins(player.id, -STAR_COST)
+      if (buy && player.coins >= cost) {
+        adjustCoins(player.id, -cost)
         updatePlayerById(player.id, (p) => ({ ...p, stars: p.stars + 1 }))
         ladderClimb()
         triggerFx(prompt.nodeId, '#f5b82e', 30, 0.25)
-        const nextStar = pickNextStarNode(prompt.nodeId)
+        const nextStar = board.pickNextStarNode(prompt.nodeId)
         setStarNodeId(nextStar)
-        const nextTierLabel =
-          SKYLINE_NODE_MAP[nextStar]?.tier === 'upper'
-            ? 'Upper Rooftop Deck'
-            : 'Lower Plaza'
+        const nextZone = board.getZoneLabel(nextStar)
         showBanner(`★ ${player.name} got a Star!`, null, '#f5b82e', 1750)
         addLog(
-          `★ ${player.name} bought a Star for ${STAR_COST} coins! New Star moved to ${nextTierLabel}.`,
+          `★ ${player.name} bought a Star for ${cost} coins! New Star moved to ${nextZone}.`,
         )
       } else {
         addLog(`${player.name} skipped the Star Pedestal.`)
@@ -839,10 +889,9 @@ export default function PartyGame({
         if (mountedRef.current) continueMovementRef.current?.()
       }, 380)
     },
-    [addLog, adjustCoins, pendingStarPrompt, showBanner, triggerFx, updatePlayerById],
+    [addLog, adjustCoins, board, pendingStarPrompt, showBanner, triggerFx, updatePlayerById],
   )
 
-  // CPU auto-buy Star
   useEffect(() => {
     if (phase !== 'starPrompt' || !pendingStarPrompt) return undefined
     const player = playersRef.current.find((p) => p.id === pendingStarPrompt.playerId)
@@ -1025,16 +1074,14 @@ export default function PartyGame({
           addLog(`Chance Time: ${pL.name} gave ${amt} coins to ${pR.name}!`)
         }
       } else if (action.id === 'giveAllItems') {
-        let overflowCoins = 0
         const spaceLeft = Math.max(0, MAX_ITEMS_PER_PLAYER - pR.items.length)
         const transfer = pL.items.slice(0, spaceLeft)
         const overflowCount = Math.max(0, pL.items.length - spaceLeft)
-        overflowCoins = overflowCount * 5
         updatePlayerById(pL.id, { items: [] })
         if (transfer.length > 0) {
           updatePlayerById(pR.id, (p) => ({ ...p, items: [...p.items, ...transfer] }))
         }
-        if (overflowCoins > 0) adjustCoins(pR.id, overflowCoins)
+        if (overflowCount > 0) adjustCoins(pR.id, overflowCount * 5)
         specialSpace()
         addLog(`Chance Time: ${pL.name} transferred items to ${pR.name}!`)
       } else if (action.id === 'swapPositions') {
@@ -1053,7 +1100,7 @@ export default function PartyGame({
     [addLog, adjustCoins, advanceTurn, removeOneItem, updatePlayerById],
   )
 
-  // SpaceEventModal Confirm (Event Space & Bowser Space)
+  // SpaceEventModal Confirm (Board-Exclusive Events & Bowser)
   const handleSpaceEventConfirm = useCallback(() => {
     const evt = pendingSpaceEvent
     setPendingSpaceEvent(null)
@@ -1066,13 +1113,77 @@ export default function PartyGame({
 
     if (spaceType === 'event') {
       if (outcome.id === 'event_power_surge') {
-        setPowerSurgeRounds(1)
+        setGimmickState((prev) => ({ ...prev, powerSurgeRounds: 1 }))
         ladderClimb()
         triggerFx(16, '#f5b82e', 28, 0.22)
         showBanner('⚡ Power Surge! Golden Skybridge Open!', null, '#f5b82e', 1650)
         addLog(`${player.name} triggered Power Surge — Golden Skybridge open for 1 round!`)
+      } else if (outcome.id === 'event_wave_wash') {
+        const nextTide = gimmickRef.current.tide === 'low' ? 'high' : 'low'
+        setGimmickState((prev) => ({
+          ...prev,
+          tide: nextTide,
+          starDiscountRounds: 1,
+        }))
+        specialSpace()
+        triggerFx(player.nodeId, '#2dd4bf', 28, 0.25)
+        showBanner(
+          `Wave Wash! ${nextTide === 'high' ? 'HIGH TIDE' : 'LOW TIDE'} + Star Discount (15 coins)!`,
+          null,
+          '#2dd4bf',
+          1750,
+        )
+        addLog(
+          `${player.name} triggered Wave Wash — ${nextTide.toUpperCase()} TIDE & Stars cost 15 coins for 1 round!`,
+        )
+      } else if (outcome.id === 'event_ticket_check') {
+        let engineHits = 0
+        let cabooseHits = 0
+        for (const p of playersRef.current) {
+          const car = board.nodeMap[p.nodeId]?.car
+          if (car === 'engine') {
+            adjustCoins(p.id, 8, { allowBoot: true })
+            engineHits += 1
+          } else if (car === 'caboose') {
+            const knocked = getCabooseKnockbackNode(p.nodeId)
+            updatePlayerById(p.id, { nodeId: knocked })
+            cabooseHits += 1
+          }
+        }
+        triggerFx(12, '#f5b82e', 24, 0.24)
+        showBanner(
+          `Ticket Check! ${engineHits} Engine (+8🪙), ${cabooseHits} Caboose bumped back!`,
+          null,
+          '#f5b82e',
+          1700,
+        )
+        addLog(
+          `Ticket Check: ${engineHits} Engine passenger(s) gained +8 coins; ${cabooseHits} Caboose passenger(s) bumped back.`,
+        )
+      } else if (outcome.id === 'event_car_shift') {
+        const dir = Math.random() < 0.5 ? 1 : -1
+        setGimmickState((prev) => ({
+          ...prev,
+          carShiftCount: (prev.carShiftCount || 0) + 1,
+        }))
+        for (const p of playersRef.current) {
+          const shiftedNode = shiftNodeByCar(p.nodeId, dir)
+          updatePlayerById(p.id, { nodeId: shiftedNode })
+        }
+        ladderClimb()
+        triggerFx(6, '#f5b82e', 30, 0.35)
+        showBanner(
+          `Car Shift! Passengers shifted ${dir > 0 ? 'forward toward Engine!' : 'back toward Caboose!'}`,
+          null,
+          '#f5b82e',
+          1750,
+        )
+        addLog(
+          `Car Shift! All train passengers shifted ${dir > 0 ? 'forward a car' : 'backward a car'}!`,
+        )
       } else {
-        const candidates = SKYLINE_SPIRE_NODES.filter(
+        // Coin Shower / Shoal Treasure
+        const candidates = board.nodes.filter(
           (n) => n.id !== 0 && n.id !== starNodeIdRef.current && n.type !== 'shop',
         )
         const shuffled = [...candidates].sort(() => Math.random() - 0.5).slice(0, 9)
@@ -1081,9 +1192,10 @@ export default function PartyGame({
         showBanner('Coin Shower! 9 gold coins dropped!', null, '#f5b82e', 1600)
         addLog(`${player.name} triggered Coin Shower — 9 gold coins scattered!`)
       }
+
       setTimeout(() => {
         if (mountedRef.current) advanceTurn()
-      }, 450)
+      }, 480)
       return
     }
 
@@ -1127,7 +1239,18 @@ export default function PartyGame({
     }
 
     advanceTurn()
-  }, [addLog, adjustCoins, advanceTurn, pendingSpaceEvent, removeOneItem, showBanner, triggerFx])
+  }, [
+    addLog,
+    adjustCoins,
+    advanceTurn,
+    board.nodeMap,
+    board.nodes,
+    pendingSpaceEvent,
+    removeOneItem,
+    showBanner,
+    triggerFx,
+    updatePlayerById,
+  ])
 
   // End-of-round Minigame Complete
   const handleMinigameComplete = useCallback(
@@ -1158,8 +1281,6 @@ export default function PartyGame({
         return next
       })
 
-      setPowerSurgeRounds((prev) => Math.max(0, prev - 1))
-
       if (roundRef.current >= maxTurns) {
         if (bonusStarsEnabled) {
           const awards = buildBonusStarAwards(playersRef.current)
@@ -1174,6 +1295,28 @@ export default function PartyGame({
       }
 
       const nextRound = roundRef.current + 1
+
+      // Update board-specific round gimmicks
+      setGimmickState((prev) => {
+        const next = {
+          ...prev,
+          powerSurgeRounds: Math.max(0, (prev.powerSurgeRounds || 0) - 1),
+          starDiscountRounds: Math.max(0, (prev.starDiscountRounds || 0) - 1),
+        }
+        // Tidepool Atoll flips tide automatically every 2 turns (Rounds 3, 5, 7, ...)
+        if (boardId === 'tidepoolAtoll' && nextRound % 2 === 1) {
+          next.tide = prev.tide === 'low' ? 'high' : 'low'
+        }
+        return next
+      })
+
+      if (boardId === 'tidepoolAtoll' && nextRound % 2 === 1) {
+        const nextTideLabel =
+          gimmickRef.current.tide === 'low' ? 'HIGH TIDE' : 'LOW TIDE'
+        showBanner(`Tide Shift! Now ${nextTideLabel}!`, null, '#2dd4bf', 1500)
+        addLog(`Tide Shift: Tidepool Atoll is now at ${nextTideLabel}!`)
+      }
+
       setRound(nextRound)
       setCurrentPlayerIdx(0)
       setPhase('ready')
@@ -1184,7 +1327,7 @@ export default function PartyGame({
           : `Round ${nextRound} — ${firstP?.name}'s turn!`,
       )
     },
-    [bonusStarsEnabled, maxTurns],
+    [addLog, boardId, bonusStarsEnabled, maxTurns, showBanner],
   )
 
   const handleFinishBonusStars = useCallback(() => {
@@ -1217,8 +1360,9 @@ export default function PartyGame({
       const decision = choosePartyCpuItem(
         activePlayer,
         playersRef.current,
+        board,
         starNodeIdRef.current,
-        powerSurgeRef.current,
+        gimmickRef.current,
       )
       if (decision) {
         const { itemId, exactRoll, targetId } = decision
@@ -1267,6 +1411,7 @@ export default function PartyGame({
     activePlayer,
     addLog,
     adjustCoins,
+    board,
     phase,
     removeOneItem,
     showBanner,
@@ -1323,22 +1468,19 @@ export default function PartyGame({
     playersRef.current = fresh
     setCurrentPlayerIdx(0)
     setRound(1)
-    setStarNodeId(pickNextStarNode(null))
-    setPowerSurgeRounds(0)
+    setStarNodeId(board.pickNextStarNode(null))
+    setGimmickState(createInitialGimmickState())
     setBoardCoins([])
     setBonusAwards([])
     setPhase('ready')
-    setStatusMessage(`${fresh[0].name}'s turn — hunt the Star on Skyline Spire!`)
-    setActivityLog([`New Skyline Spire match (${maxTurns} Turns) started!`])
+    setStatusMessage(`${fresh[0].name}'s turn — hunt the Star on ${board.name}!`)
+    setActivityLog([`New ${board.name} match (${maxTurns} Turns) started!`])
   }
 
   const finalStandings = useMemo(() => rankPartyPlayers(players), [players])
-  const starTierLabel =
-    SKYLINE_NODE_MAP[starNodeId]?.tier === 'upper'
-      ? 'Upper Deck'
-      : 'Lower Plaza'
+  const starZoneLabel = board.getZoneLabel(starNodeId)
   const activeDistToStar = activePlayer
-    ? shortestDistanceToNode(activePlayer.nodeId, starNodeId, powerSurgeActive)
+    ? board.shortestDistance(activePlayer.nodeId, starNodeId, gimmickState)
     : 0
   const activeOwnedGroups = groupOwnedItems(activePlayer?.items)
 
@@ -1353,24 +1495,49 @@ export default function PartyGame({
           >
             ← Menu
           </button>
-          <span className="topbar-title">Skyline Spire</span>
+          <span className="topbar-title">{board.name}</span>
           <span
             className={`round-pill tabular ${round === maxTurns ? 'round-pill--final' : ''}`}
           >
-            {round === maxTurns ? `FINAL TURN (${round}/${maxTurns})` : `Turn ${round} / ${maxTurns}`}
+            {round === maxTurns
+              ? `FINAL TURN (${round}/${maxTurns})`
+              : `Turn ${round} / ${maxTurns}`}
           </span>
         </div>
 
         <div className="topbar-right">
           <span className="star-loc-pill">
             <StarIcon size={13} />
-            <span>Star: {starTierLabel}</span>
+            <span>
+              {starZoneLabel} ({activeStarCost})
+            </span>
           </span>
-          {powerSurgeActive && (
+
+          {boardId === 'skylineSpire' && gimmickState.powerSurgeRounds > 0 && (
             <span className="status-badge status-badge--surge">
               ⚡ Surge Bridge
             </span>
           )}
+          {boardId === 'tidepoolAtoll' && (
+            <span
+              className={`status-badge ${gimmickState.tide === 'low' ? 'status-badge--low-tide' : 'status-badge--high-tide'}`}
+            >
+              {gimmickState.tide === 'low' ? 'LOW TIDE' : 'HIGH TIDE'}
+            </span>
+          )}
+          {boardId === 'tidepoolAtoll' && gimmickState.starDiscountRounds > 0 && (
+            <span className="status-badge status-badge--surge">
+              ★ 15 Coins
+            </span>
+          )}
+          {boardId === 'gildedExpress' && (
+            <span className="status-badge status-badge--train">
+              {gimmickState.carShiftCount > 0
+                ? `CAR SHIFT ×${gimmickState.carShiftCount}`
+                : '3-CAR EXPRESS'}
+            </span>
+          )}
+
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -1394,10 +1561,11 @@ export default function PartyGame({
       <div className="game-layout">
         <div className="board-stage">
           <PartyBoard3D
+            boardId={boardId}
             players={players}
             activePlayerId={activePlayer?.id}
             starNodeId={starNodeId}
-            powerSurgeActive={powerSurgeActive}
+            gimmickState={gimmickState}
             cameraMode={cameraMode}
             theme={theme}
             boardCoins={boardCoins}
@@ -1416,17 +1584,19 @@ export default function PartyGame({
               <div className="junction-title">Choose Your Path</div>
               <div className="junction-btns">
                 {pendingJunction.options.map((optId) => {
-                  const fromNode = SKYLINE_NODE_MAP[pendingJunction.fromNodeId]
+                  const fromNode = board.nodeMap[pendingJunction.fromNodeId]
                   const label =
                     fromNode?.branchLabels?.[optId] || `Go to Tile ${optId}`
                   const isLift =
-                    pendingJunction.fromNodeId === 3 && optId === 18
+                    boardId === 'skylineSpire' &&
+                    pendingJunction.fromNodeId === 3 &&
+                    optId === 18
                   const cantAfford =
                     isLift && (activePlayer?.coins ?? 0) < EXPRESS_LIFT_COST
-                  const dist = shortestDistanceToNode(
+                  const dist = board.shortestDistance(
                     optId,
                     starNodeId,
-                    powerSurgeActive,
+                    gimmickState,
                   )
                   return (
                     <button
@@ -1571,9 +1741,7 @@ export default function PartyGame({
                         )}
                       </div>
                       <span className="hud-tile-tag tabular">
-                        {SKYLINE_NODE_MAP[p.nodeId]?.tier === 'upper'
-                          ? 'Roof'
-                          : 'Plaza'}
+                        {board.getShortZone(p.nodeId)}
                       </span>
                     </div>
 
@@ -1636,7 +1804,7 @@ export default function PartyGame({
         </div>
       )}
 
-      {/* Target Opponent Picker (Cursed Dice / Coin Magnet) */}
+      {/* Target Opponent Picker */}
       {phase === 'targetPick' && pendingTargetItem && (
         <div className="modal-backdrop">
           <div className="modal-card modal-card--compact">
@@ -1688,7 +1856,7 @@ export default function PartyGame({
             </div>
             <h3 className="modal-title">Star Pedestal!</h3>
             <p className="modal-desc">
-              Trade <strong>{STAR_COST} coins</strong> for a Golden Star?
+              Trade <strong>{pendingStarPrompt.cost ?? STAR_COST} coins</strong> for a Golden Star?
             </p>
             {activePlayer?.type === 'human' ? (
               <div className="modal-actions">
@@ -1698,7 +1866,7 @@ export default function PartyGame({
                   onClick={() => handleStarDecision(true)}
                 >
                   <StarIcon size={16} />
-                  <span>Buy Star ({STAR_COST})</span>
+                  <span>Buy Star ({pendingStarPrompt.cost ?? STAR_COST})</span>
                 </button>
                 <button
                   type="button"
@@ -1830,7 +1998,7 @@ export default function PartyGame({
             <div className="winner-crown">
               <CrownIcon size={36} />
             </div>
-            <div className="minigame-eyebrow">Superstar of Skyline Spire</div>
+            <div className="minigame-eyebrow">Superstar of {board.name}</div>
             <h2 className="winner-title">{finalStandings[0]?.name} Wins!</h2>
             <div className="standings-list">
               {finalStandings.map((p, idx) => (

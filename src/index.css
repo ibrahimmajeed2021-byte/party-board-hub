@@ -4404,3 +4404,22 @@ button {
   gap: 10px;
   width: 100%;
 }
+
+/* Milestone 4.5 Board Gimmick Status Pills */
+.status-badge--low-tide {
+  background-color: rgba(45, 212, 191, 0.16);
+  color: #5eead4;
+  border: 1px solid rgba(45, 212, 191, 0.48);
+}
+
+.status-badge--high-tide {
+  background-color: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+}
+
+.status-badge--train {
+  background-color: rgba(245, 184, 46, 0.14);
+  color: var(--gold);
+  border: 1px solid rgba(245, 184, 46, 0.42);
+}

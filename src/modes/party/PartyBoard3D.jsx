@@ -7,9 +7,9 @@ import {
   createMiniTileProp,
   createRichTileTexture,
 } from '../shared/boardEnvironment3D'
-import { SKYLINE_NODE_MAP, SKYLINE_SPIRE_NODES } from './boards/skylineSpire'
+import { getPartyBoard } from './boards'
 
-const TILE_SIZE = 1.68
+const TILE_SIZE = 1.62
 const TILE_HEIGHT = 0.36
 const TILE_TOP_OFFSET = TILE_HEIGHT / 2
 
@@ -21,36 +21,36 @@ const PARTY_TILE_THEME = {
   item: { bg: '#162b3d', accent: '#38bdf8', tag: 'ITEM' },
   lucky: { bg: '#173324', accent: '#3ecf8e', tag: 'LUCKY' },
   unlucky: { bg: '#362516', accent: '#f59e0b', tag: 'OOPS' },
-  event: { bg: '#261f3d', accent: '#a78bfa', tag: 'SURGE' },
+  event: { bg: '#261f3d', accent: '#a78bfa', tag: 'EVENT' },
   chanceTime: { bg: '#381c33', accent: '#f472b6', tag: 'CHANCE' },
   bowser: { bg: '#3d1518', accent: '#ef4444', tag: 'BOWSER' },
 }
 
 const BEACON_TYPES = new Set(['shop', 'item', 'event', 'chanceTime', 'bowser'])
 
-function nodeToWorld(nodeId) {
-  const n = SKYLINE_NODE_MAP[nodeId] || SKYLINE_SPIRE_NODES[0]
+function nodeToWorld(board, nodeId) {
+  const n = board.nodeMap[nodeId] || board.nodes[0]
   return new THREE.Vector3(n.x, n.y + TILE_TOP_OFFSET, n.z)
 }
 
 function getPawnSlotOffset(slotIdx, total) {
   if (total <= 1) return { x: 0, z: 0 }
   if (total === 2) {
-    return slotIdx === 0 ? { x: -0.36, z: 0.1 } : { x: 0.36, z: -0.1 }
+    return slotIdx === 0 ? { x: -0.35, z: 0.1 } : { x: 0.35, z: -0.1 }
   }
   if (total === 3) {
     const pts = [
-      { x: -0.38, z: 0.22 },
-      { x: 0.38, z: 0.22 },
-      { x: 0, z: -0.32 },
+      { x: -0.36, z: 0.22 },
+      { x: 0.36, z: 0.22 },
+      { x: 0, z: -0.3 },
     ]
     return pts[slotIdx] || { x: 0, z: 0 }
   }
   const pts = [
-    { x: -0.34, z: -0.28 },
-    { x: 0.34, z: -0.28 },
-    { x: -0.34, z: 0.28 },
-    { x: 0.34, z: 0.28 },
+    { x: -0.32, z: -0.26 },
+    { x: 0.32, z: -0.26 },
+    { x: -0.32, z: 0.26 },
+    { x: 0.32, z: 0.26 },
   ]
   return pts[slotIdx] || { x: 0, z: 0 }
 }
@@ -104,104 +104,118 @@ function createPartyPawnMesh(variant, hexColor) {
   torso.castShadow = true
   group.add(torso)
 
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), bodyMat)
+  head.position.y = 0.78
+  head.castShadow = true
+  group.add(head)
+
+  const eyeGeo = new THREE.SphereGeometry(0.032, 8, 8)
+  const leftEye = new THREE.Mesh(eyeGeo, darkMat)
+  leftEye.position.set(-0.07, 0.8, 0.19)
+  const rightEye = new THREE.Mesh(eyeGeo, darkMat)
+  rightEye.position.set(0.07, 0.8, 0.19)
+  group.add(leftEye, rightEye)
+
   const v = variant % 4
   if (v === 0) {
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 14), bodyMat)
-    head.position.y = 0.78
-    head.castShadow = true
-    group.add(head)
     const crown = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.14, 0.13, 6),
+      new THREE.CylinderGeometry(0.16, 0.13, 0.14, 6),
       goldMat,
     )
-    crown.position.y = 1.0
+    crown.position.y = 1.03
     group.add(crown)
   } else if (v === 1) {
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 14), bodyMat)
-    head.position.y = 0.78
-    head.castShadow = true
-    group.add(head)
-    const earGeo = new THREE.ConeGeometry(0.08, 0.23, 8)
+    const earGeo = new THREE.ConeGeometry(0.075, 0.2, 6)
     const earL = new THREE.Mesh(earGeo, bodyMat)
-    earL.position.set(-0.12, 1.0, 0)
-    earL.rotation.z = 0.28
+    earL.position.set(-0.13, 1.01, 0)
+    earL.rotation.z = 0.25
     const earR = new THREE.Mesh(earGeo, bodyMat)
-    earR.position.set(0.12, 1.0, 0)
-    earR.rotation.z = -0.28
+    earR.position.set(0.13, 1.01, 0)
+    earR.rotation.z = -0.25
     group.add(earL, earR)
   } else if (v === 2) {
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 14), bodyMat)
-    head.position.y = 0.76
-    head.castShadow = true
-    group.add(head)
     const brim = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16),
-      bodyMat,
+      new THREE.CylinderGeometry(0.29, 0.29, 0.04, 16),
+      darkMat,
     )
-    brim.position.y = 0.9
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.4, 14), bodyMat)
-    hat.position.y = 1.12
-    group.add(brim, hat)
+    brim.position.y = 0.94
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.36, 12), darkMat)
+    cone.position.y = 1.13
+    group.add(brim, cone)
   } else {
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.38, 0.32, 0.34),
-      bodyMat,
-    )
-    head.position.y = 0.8
-    head.castShadow = true
-    group.add(head)
-    const visor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.3, 0.12, 0.08),
-      glowMat,
-    )
-    visor.position.set(0, 0.81, 0.16)
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), goldMat)
-    bulb.position.y = 1.04
-    group.add(visor, bulb)
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.1), glowMat)
+    visor.position.set(0, 0.8, 0.18)
+    group.add(visor)
   }
 
-  if (v !== 3) {
-    const eyeGeo = new THREE.SphereGeometry(0.032, 8, 8)
-    const eyeL = new THREE.Mesh(eyeGeo, darkMat)
-    eyeL.position.set(-0.07, 0.8, 0.19)
-    const eyeR = new THREE.Mesh(eyeGeo, darkMat)
-    eyeR.position.set(0.07, 0.8, 0.19)
-    group.add(eyeL, eyeR)
-  }
-
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.38, 0.5, 28),
+  const activeRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.38, 0.48, 24),
     new THREE.MeshBasicMaterial({
       color: 0xf5b82e,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.9,
     }),
   )
-  ring.rotation.x = -Math.PI / 2
-  ring.position.y = 0.03
-  ring.name = 'activeRing'
-  ring.visible = false
-  group.add(ring)
+  activeRing.rotation.x = -Math.PI / 2
+  activeRing.position.y = 0.02
+  activeRing.name = 'activeRing'
+  activeRing.visible = false
+  group.add(activeRing)
 
   return group
 }
 
-function buildSkybridge(fromNode, toNode, material) {
-  const start = new THREE.Vector3(fromNode.x, fromNode.y, fromNode.z)
-  const end = new THREE.Vector3(toNode.x, toNode.y, toNode.z)
-  const dir = new THREE.Vector3().subVectors(end, start)
-  const len = dir.length()
-  const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5)
-
+function buildConnector(a, b, material, width = 0.42) {
+  const start = new THREE.Vector3(a.x, a.y - 0.04, a.z)
+  const end = new THREE.Vector3(b.x, b.y - 0.04, b.z)
+  const dist = start.distanceTo(end)
+  const mid = start.clone().add(end).multiplyScalar(0.5)
   const bridge = new THREE.Mesh(
-    new THREE.BoxGeometry(0.46, 0.12, len),
+    new THREE.BoxGeometry(width, 0.12, dist),
     material,
   )
   bridge.position.copy(mid)
   bridge.lookAt(end)
   bridge.receiveShadow = true
   return bridge
+}
+
+function buildPalmTree(x, z, scale = 1) {
+  const group = new THREE.Group()
+  const trunkMat = new THREE.MeshStandardMaterial({
+    color: 0x6b4423,
+    roughness: 0.88,
+  })
+  const leafMat = new THREE.MeshStandardMaterial({
+    color: 0x10b981,
+    emissive: 0x064e3b,
+    emissiveIntensity: 0.25,
+    roughness: 0.65,
+  })
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.18, 2.2, 7),
+    trunkMat,
+  )
+  trunk.position.y = 1.05
+  trunk.rotation.z = 0.14
+  trunk.castShadow = true
+  group.add(trunk)
+
+  for (let i = 0; i < 5; i += 1) {
+    const frond = new THREE.Mesh(
+      new THREE.ConeGeometry(0.32, 1.35, 5),
+      leafMat,
+    )
+    const a = (i / 5) * Math.PI * 2
+    frond.position.set(Math.cos(a) * 0.48 + 0.14, 2.1, Math.sin(a) * 0.48)
+    frond.rotation.z = -1.1
+    frond.rotation.y = -a
+    group.add(frond)
+  }
+  group.position.set(x, -0.35, z)
+  group.scale.setScalar(scale)
+  return group
 }
 
 function disposeObjectTree(obj) {
@@ -220,10 +234,11 @@ function disposeObjectTree(obj) {
 }
 
 export default function PartyBoard3D({
+  boardId = 'skylineSpire',
   players,
   activePlayerId,
   starNodeId,
-  powerSurgeActive,
+  gimmickState = {},
   cameraMode,
   theme = 'obsidian',
   boardCoins = [],
@@ -233,6 +248,7 @@ export default function PartyBoard3D({
   const sceneRef = useRef(null)
   const starGroupRef = useRef(null)
   const surgeBridgeRef = useRef(null)
+  const lagoonWaterRef = useRef(null)
   const burstRef = useRef(null)
   const shakeRef = useRef(0)
   const flyInActiveRef = useRef(true)
@@ -242,7 +258,7 @@ export default function PartyBoard3D({
   const cameraModeRef = useRef(cameraMode)
   const activePlayerIdRef = useRef(activePlayerId)
   const starNodeIdRef = useRef(starNodeId)
-  const powerSurgeRef = useRef(powerSurgeActive)
+  const gimmickRef = useRef(gimmickState)
 
   useEffect(() => {
     if (cameraModeRef.current !== cameraMode) {
@@ -260,16 +276,19 @@ export default function PartyBoard3D({
   }, [starNodeId])
 
   useEffect(() => {
-    powerSurgeRef.current = powerSurgeActive
+    gimmickRef.current = gimmickState
     if (surgeBridgeRef.current) {
-      surgeBridgeRef.current.visible = Boolean(powerSurgeActive)
+      surgeBridgeRef.current.visible = Boolean(
+        gimmickState?.powerSurgeRounds > 0,
+      )
     }
-  }, [powerSurgeActive])
+  }, [gimmickState])
 
-  // Build 2-tier 3D Skyline Spire scene
+  // Build 3D Board Diorama for Skyline Spire / Tidepool Atoll / Gilded Express
   useEffect(() => {
     const container = containerRef.current
     if (!container) return undefined
+    const board = getPartyBoard(boardId)
     const pawnEntries = pawnEntriesRef.current
     const coinEntries = coinEntriesRef.current
     const cfg = getThemeConfig(theme)
@@ -282,11 +301,11 @@ export default function PartyBoard3D({
     const width = container.clientWidth || 560
     const height = container.clientHeight || 480
 
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 160)
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 175)
     camera.position.set(16, 24, 20)
     flyInActiveRef.current = true
     const flyInStartMs = performance.now()
-    const FLY_IN_MS = 1400
+    const FLY_IN_MS = 1350
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -299,12 +318,12 @@ export default function PartyBoard3D({
     container.appendChild(renderer.domElement)
 
     // Lighting
-    scene.add(new THREE.HemisphereLight(cfg.hemiSky, cfg.hemiGround, 0.85))
+    scene.add(new THREE.HemisphereLight(cfg.hemiSky, cfg.hemiGround, 0.88))
     const keyLight = new THREE.DirectionalLight(cfg.keyColor, cfg.keyIntensity)
     keyLight.position.set(12, 22, 14)
     keyLight.castShadow = true
     keyLight.shadow.mapSize.set(1024, 1024)
-    const d = 14
+    const d = 15
     keyLight.shadow.camera.left = -d
     keyLight.shadow.camera.right = d
     keyLight.shadow.camera.top = d
@@ -319,134 +338,419 @@ export default function PartyBoard3D({
     rimLight.position.set(-13, 12, -13)
     scene.add(rimLight)
 
-    // Lower Plaza Deck
-    const lowerDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(19.6, 0.65, 19.6),
-      new THREE.MeshStandardMaterial({
-        color: cfg.plinthColor,
-        roughness: 0.78,
-        metalness: 0.18,
-      }),
-    )
-    lowerDeck.position.y = -0.52
-    lowerDeck.receiveShadow = true
-    lowerDeck.castShadow = true
-    scene.add(lowerDeck)
-
-    // Floating Upper Rooftop Deck + 4 Sleek Support Columns
-    const upperDeck = new THREE.Mesh(
-      new THREE.CylinderGeometry(6.3, 5.8, 0.36, 8),
-      new THREE.MeshStandardMaterial({
-        color: cfg.rimColor,
-        roughness: 0.58,
-        metalness: 0.28,
-      }),
-    )
-    upperDeck.position.set(0, 1.96, -0.2)
-    upperDeck.receiveShadow = true
-    upperDeck.castShadow = true
-    scene.add(upperDeck)
-
-    const upperTrim = new THREE.Mesh(
-      new THREE.TorusGeometry(6.25, 0.08, 8, 32),
-      new THREE.MeshStandardMaterial({
-        color: cfg.lanternColor,
-        emissive: cfg.lanternColor,
-        emissiveIntensity: 0.6,
-      }),
-    )
-    upperTrim.rotation.x = Math.PI / 2
-    upperTrim.position.set(0, 2.15, -0.2)
-    scene.add(upperTrim)
-
-    const spireColMat = new THREE.MeshStandardMaterial({
-      color: cfg.pillarColor,
-      roughness: 0.45,
-      metalness: 0.4,
-    })
-    const spireColGeo = new THREE.CylinderGeometry(0.24, 0.34, 2.4, 8)
-    for (const [cx, cz] of [
-      [-3.2, -3.2],
-      [3.2, -3.2],
-      [-3.2, 2.8],
-      [3.2, 2.8],
-    ]) {
-      const col = new THREE.Mesh(spireColGeo, spireColMat)
-      col.position.set(cx, 0.8, cz)
-      col.castShadow = true
-      scene.add(col)
-    }
-
     // Surrounding 3D Diorama & Burst Pool
-    const env = buildBoardEnvironment(scene, theme, 10.6)
+    const env = buildBoardEnvironment(scene, theme, boardId === 'gildedExpress' ? 12.2 : 10.8)
     const burstSystem = createBurstSystem(scene)
     burstRef.current = burstSystem
 
-    // Glass Skybridges connecting all Skyline Spire edges
-    const bridgeMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0c4a6e,
-      emissiveIntensity: 0.35,
-      transparent: true,
-      opacity: 0.68,
-      roughness: 0.2,
-      metalness: 0.5,
-    })
-    const liftMat = new THREE.MeshStandardMaterial({
-      color: 0xf5b82e,
-      emissive: 0xb45309,
-      emissiveIntensity: 0.65,
-      transparent: true,
-      opacity: 0.8,
-      roughness: 0.2,
-    })
+    // Board-Specific Animated Handles
+    let railSleepers = []
+    let steamPoints = null
+    let steamPositions = null
+    let oceanRingMesh = null
 
-    for (const node of SKYLINE_SPIRE_NODES) {
-      for (const nextId of node.next) {
-        const target = SKYLINE_NODE_MAP[nextId]
-        if (!target) continue
-        const isLift = node.isExpressLift && nextId === 18
-        scene.add(buildSkybridge(node, target, isLift ? liftMat : bridgeMat))
+    // ===== BOARD 1: SKYLINE SPIRE =====
+    if (boardId === 'skylineSpire') {
+      const lowerDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(19.6, 0.65, 19.6),
+        new THREE.MeshStandardMaterial({
+          color: cfg.plinthColor,
+          roughness: 0.78,
+          metalness: 0.18,
+        }),
+      )
+      lowerDeck.position.y = -0.52
+      lowerDeck.receiveShadow = true
+      lowerDeck.castShadow = true
+      scene.add(lowerDeck)
+
+      const upperDeck = new THREE.Mesh(
+        new THREE.CylinderGeometry(6.3, 5.8, 0.36, 8),
+        new THREE.MeshStandardMaterial({
+          color: cfg.rimColor,
+          roughness: 0.58,
+          metalness: 0.28,
+        }),
+      )
+      upperDeck.position.set(0, 1.96, -0.2)
+      upperDeck.receiveShadow = true
+      upperDeck.castShadow = true
+      scene.add(upperDeck)
+
+      const upperTrim = new THREE.Mesh(
+        new THREE.TorusGeometry(6.25, 0.08, 8, 32),
+        new THREE.MeshStandardMaterial({
+          color: cfg.lanternColor,
+          emissive: cfg.lanternColor,
+          emissiveIntensity: 0.6,
+        }),
+      )
+      upperTrim.rotation.x = Math.PI / 2
+      upperTrim.position.set(0, 2.15, -0.2)
+      scene.add(upperTrim)
+
+      const spireColMat = new THREE.MeshStandardMaterial({
+        color: cfg.pillarColor,
+        roughness: 0.45,
+        metalness: 0.4,
+      })
+      const spireColGeo = new THREE.CylinderGeometry(0.24, 0.34, 2.4, 8)
+      for (const [cx, cz] of [
+        [-3.2, -3.2],
+        [3.2, -3.2],
+        [-3.2, 2.8],
+        [3.2, 2.8],
+      ]) {
+        const col = new THREE.Mesh(spireColGeo, spireColMat)
+        col.position.set(cx, 0.8, cz)
+        col.castShadow = true
+        scene.add(col)
+      }
+
+      const bridgeMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0c4a6e,
+        emissiveIntensity: 0.35,
+        transparent: true,
+        opacity: 0.68,
+        roughness: 0.2,
+        metalness: 0.5,
+      })
+      const liftMat = new THREE.MeshStandardMaterial({
+        color: 0xf5b82e,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.65,
+        transparent: true,
+        opacity: 0.8,
+        roughness: 0.2,
+      })
+
+      for (const node of board.nodes) {
+        for (const nextId of node.next) {
+          const target = board.nodeMap[nextId]
+          if (!target) continue
+          const isLift = node.isExpressLift && nextId === 18
+          scene.add(buildConnector(node, target, isLift ? liftMat : bridgeMat))
+        }
+      }
+
+      const surgeMat = new THREE.MeshStandardMaterial({
+        color: 0xffe28a,
+        emissive: 0xf5b82e,
+        emissiveIntensity: 0.9,
+        transparent: true,
+        opacity: 0.85,
+        roughness: 0.15,
+      })
+      const surgeBridge = buildConnector(
+        board.nodeMap[16],
+        board.nodeMap[25],
+        surgeMat,
+        0.52,
+      )
+      surgeBridge.visible = Boolean(gimmickRef.current?.powerSurgeRounds > 0)
+      scene.add(surgeBridge)
+      surgeBridgeRef.current = surgeBridge
+    }
+
+    // ===== BOARD 2: TIDEPOOL ATOLL =====
+    if (boardId === 'tidepoolAtoll') {
+      // Shimmering turquoise outer sea disc
+      oceanRingMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(14.5, 14.5, 0.3, 40),
+        new THREE.MeshStandardMaterial({
+          color: 0x0d4f5c,
+          emissive: 0x082f3a,
+          emissiveIntensity: 0.45,
+          roughness: 0.22,
+          metalness: 0.35,
+        }),
+      )
+      oceanRingMesh.position.y = -0.68
+      oceanRingMesh.receiveShadow = true
+      scene.add(oceanRingMesh)
+
+      // Coral sandbank atoll rim
+      const sandRing = new THREE.Mesh(
+        new THREE.TorusGeometry(8.3, 1.45, 10, 36),
+        new THREE.MeshStandardMaterial({
+          color: 0xb49567,
+          roughness: 0.88,
+          metalness: 0.05,
+        }),
+      )
+      sandRing.rotation.x = Math.PI / 2
+      sandRing.scale.set(1, 1, 0.32)
+      sandRing.position.y = -0.35
+      sandRing.receiveShadow = true
+      scene.add(sandRing)
+
+      // Central submerged shoal seabed
+      const shoalBed = new THREE.Mesh(
+        new THREE.CylinderGeometry(6.1, 6.6, 0.32, 28),
+        new THREE.MeshStandardMaterial({
+          color: 0x8a724d,
+          roughness: 0.9,
+        }),
+      )
+      shoalBed.position.y = -0.45
+      shoalBed.receiveShadow = true
+      scene.add(shoalBed)
+
+      // Rising / Lowering Translucent Lagoon Tide Plane
+      const isHigh = gimmickRef.current?.tide === 'high'
+      const lagoonWater = new THREE.Mesh(
+        new THREE.CylinderGeometry(6.35, 6.35, 0.14, 32),
+        new THREE.MeshStandardMaterial({
+          color: 0x2dd4bf,
+          emissive: 0x0f766e,
+          emissiveIntensity: 0.45,
+          transparent: true,
+          opacity: isHigh ? 0.64 : 0.28,
+          roughness: 0.15,
+          metalness: 0.3,
+        }),
+      )
+      lagoonWater.position.y = isHigh ? 0.24 : -0.34
+      scene.add(lagoonWater)
+      lagoonWaterRef.current = lagoonWater
+
+      // Stylized perimeter palm islets
+      const isletGeo = new THREE.CylinderGeometry(1.1, 1.5, 0.45, 10)
+      const isletMat = new THREE.MeshStandardMaterial({
+        color: 0xa6895c,
+        roughness: 0.88,
+      })
+      for (const [px, pz, sc] of [
+        [-10.4, -7.2, 1.05],
+        [10.2, -7.5, 0.95],
+        [10.6, 6.8, 1.0],
+        [-10.6, 7.6, 0.9],
+      ]) {
+        const islet = new THREE.Mesh(isletGeo, isletMat)
+        islet.position.set(px, -0.45, pz)
+        scene.add(islet)
+        scene.add(buildPalmTree(px, pz, sc))
+      }
+
+      // Raised wooden boardwalk & sandy shoal bridges
+      const woodMat = new THREE.MeshStandardMaterial({
+        color: 0x7c512c,
+        roughness: 0.85,
+      })
+      const sandBridgeMat = new THREE.MeshStandardMaterial({
+        color: 0xd6ba8a,
+        roughness: 0.9,
+      })
+
+      for (const node of board.nodes) {
+        const targets = [...node.next]
+        if (node.lowTideShortcutTo !== undefined) {
+          targets.push(node.lowTideShortcutTo)
+        }
+        for (const nextId of targets) {
+          const target = board.nodeMap[nextId]
+          if (!target) continue
+          const isShoal = node.zone === 'shoal' || target.zone === 'shoal'
+          scene.add(
+            buildConnector(
+              node,
+              target,
+              isShoal ? sandBridgeMat : woodMat,
+              isShoal ? 0.36 : 0.48,
+            ),
+          )
+        }
       }
     }
 
-    // Shimmering Golden Power Surge Bridge (Node 16 -> Node 25)
-    const surgeMat = new THREE.MeshStandardMaterial({
-      color: 0xffe28a,
-      emissive: 0xf5b82e,
-      emissiveIntensity: 0.9,
-      transparent: true,
-      opacity: 0.85,
-      roughness: 0.15,
-    })
-    const surgeBridge = buildSkybridge(
-      SKYLINE_NODE_MAP[16],
-      SKYLINE_NODE_MAP[25],
-      surgeMat,
-    )
-    surgeBridge.visible = Boolean(powerSurgeRef.current)
-    scene.add(surgeBridge)
-    surgeBridgeRef.current = surgeBridge
+    // ===== BOARD 3: GILDED EXPRESS =====
+    if (boardId === 'gildedExpress') {
+      const carBodyMat = new THREE.MeshStandardMaterial({
+        color: 0x161924,
+        roughness: 0.42,
+        metalness: 0.45,
+      })
+      const goldTrimMat = new THREE.MeshStandardMaterial({
+        color: 0xf5b82e,
+        emissive: 0x925f07,
+        emissiveIntensity: 0.42,
+        roughness: 0.22,
+        metalness: 0.8,
+      })
+      const windowMat = new THREE.MeshStandardMaterial({
+        color: 0xffe49e,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.75,
+        roughness: 0.2,
+      })
 
-    // 28 Extruded 3D Tiles + Beacons + Mini 3D Props
+      // 3 Linked Luxury Train Cars: Caboose (-7.8), Lounge (0.0), Engine (+7.8)
+      const carConfigs = [
+        { cx: -7.8, len: 6.4 },
+        { cx: 0.0, len: 6.8 },
+        { cx: 7.8, len: 6.4 },
+      ]
+
+      for (const { cx, len } of carConfigs) {
+        const chassis = new THREE.Mesh(
+          new THREE.BoxGeometry(len, 1.05, 6.2),
+          carBodyMat,
+        )
+        chassis.position.set(cx, -0.46, 0)
+        chassis.receiveShadow = true
+        chassis.castShadow = true
+        scene.add(chassis)
+
+        // Gold horizontal trim rails along both flanks
+        for (const sz of [-3.12, 3.12]) {
+          const stripe = new THREE.Mesh(
+            new THREE.BoxGeometry(len + 0.08, 0.14, 0.08),
+            goldTrimMat,
+          )
+          stripe.position.set(cx, -0.05, sz)
+          scene.add(stripe)
+
+          // Glowing amber carriage side-windows
+          for (let w = -2; w <= 2; w += 1) {
+            const win = new THREE.Mesh(
+              new THREE.BoxGeometry(0.76, 0.38, 0.06),
+              windowMat,
+            )
+            win.position.set(cx + w * 1.15, -0.48, sz)
+            scene.add(win)
+          }
+        }
+      }
+
+      // Brass coupling links between cars
+      for (const linkX of [-4.2, 4.2]) {
+        const coupler = new THREE.Mesh(
+          new THREE.BoxGeometry(1.4, 0.22, 1.4),
+          goldTrimMat,
+        )
+        coupler.position.set(linkX, -0.25, 0)
+        scene.add(coupler)
+      }
+
+      // Locomotive Nose Cone, Brass Headlamp & Smokestack at +X
+      const nose = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.45, 1.8, 16),
+        carBodyMat,
+      )
+      nose.rotation.z = -Math.PI / 2
+      nose.position.set(11.6, -0.35, 0)
+      nose.castShadow = true
+      scene.add(nose)
+
+      const headlamp = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.42, 0.25, 16),
+        windowMat,
+      )
+      headlamp.rotation.z = Math.PI / 2
+      headlamp.position.set(12.52, -0.2, 0)
+      scene.add(headlamp)
+
+      const stack = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.22, 1.35, 12),
+        goldTrimMat,
+      )
+      stack.position.set(11.3, 0.85, 0)
+      stack.castShadow = true
+      scene.add(stack)
+
+      // Glowing Sky-Rail Tracks & Moving Sleepers beneath train
+      const railGeo = new THREE.BoxGeometry(34, 0.12, 0.16)
+      for (const rz of [-2.4, 2.4]) {
+        const rail = new THREE.Mesh(railGeo, goldTrimMat)
+        rail.position.set(0, -1.12, rz)
+        scene.add(rail)
+      }
+      const sleeperGeo = new THREE.BoxGeometry(0.36, 0.1, 5.6)
+      const sleeperMat = new THREE.MeshStandardMaterial({
+        color: 0x3b2f1d,
+        emissive: 0x451a03,
+        emissiveIntensity: 0.35,
+      })
+      for (let i = 0; i < 16; i += 1) {
+        const sl = new THREE.Mesh(sleeperGeo, sleeperMat)
+        sl.position.set(-16 + i * 2.2, -1.18, 0)
+        scene.add(sl)
+        railSleepers.push(sl)
+      }
+
+      // Puffing Locomotive Steam / Spark Motes
+      const steamCount = 42
+      steamPositions = new Float32Array(steamCount * 3)
+      for (let i = 0; i < steamCount; i += 1) {
+        steamPositions[i * 3] = 11.3 - Math.random() * 14
+        steamPositions[i * 3 + 1] = 1.6 + Math.random() * 2.8
+        steamPositions[i * 3 + 2] = (Math.random() - 0.5) * 1.4
+      }
+      const steamGeo = new THREE.BufferGeometry()
+      steamGeo.setAttribute(
+        'position',
+        new THREE.BufferAttribute(steamPositions, 3),
+      )
+      steamPoints = new THREE.Points(
+        steamGeo,
+        new THREE.PointsMaterial({
+          color: 0xffe8b6,
+          size: 0.42,
+          transparent: true,
+          opacity: 0.48,
+          depthWrite: false,
+        }),
+      )
+      scene.add(steamPoints)
+
+      // Brass deck walkways connecting tiles
+      const deckBridgeMat = new THREE.MeshStandardMaterial({
+        color: 0xc2912b,
+        roughness: 0.4,
+        metalness: 0.55,
+      })
+      for (const node of board.nodes) {
+        for (const nextId of node.next) {
+          const target = board.nodeMap[nextId]
+          if (!target) continue
+          scene.add(buildConnector(node, target, deckBridgeMat, 0.38))
+        }
+      }
+    }
+
+    // ===== EXTRUDED 3D TILES + BEACONS + MINI 3D PROPS =====
     const tileGeo = new THREE.BoxGeometry(TILE_SIZE, TILE_HEIGHT, TILE_SIZE)
     const sideMat = new THREE.MeshStandardMaterial({
       color: 0x151821,
       roughness: 0.72,
     })
-    const beaconGeo = new THREE.CylinderGeometry(0.7, 0.78, 0.42, 14, 1, true)
+    const beaconGeo = new THREE.CylinderGeometry(0.68, 0.76, 0.42, 14, 1, true)
     const beacons = []
     const miniProps = []
 
-    for (const node of SKYLINE_SPIRE_NODES) {
+    const eventTag =
+      boardId === 'tidepoolAtoll'
+        ? 'TIDE'
+        : boardId === 'gildedExpress'
+          ? 'TICKET'
+          : 'SURGE'
+
+    for (const node of board.nodes) {
       const themeTile = PARTY_TILE_THEME[node.type] || PARTY_TILE_THEME.blue
+      const customTag = node.isExpressLift
+        ? 'LIFT'
+        : node.type === 'event'
+          ? eventTag
+          : themeTile.tag
+
       const topTex = createRichTileTexture({
         size: 192,
         tileNumber: null,
         tileType: node.type,
         bg: themeTile.bg,
         accent: themeTile.accent,
-        tag: node.isExpressLift ? 'LIFT' : themeTile.tag,
+        tag: customTag,
       })
       const topMat = new THREE.MeshStandardMaterial({
         map: topTex,
@@ -484,7 +788,12 @@ export default function PartyBoard3D({
         beacons.push(b)
       }
 
-      const mp = createMiniTileProp(node.type, topPos, node.y + TILE_TOP_OFFSET, 0.85)
+      const mp = createMiniTileProp(
+        node.type,
+        topPos,
+        node.y + TILE_TOP_OFFSET,
+        0.82,
+      )
       if (mp) {
         scene.add(mp.mesh)
         miniProps.push(mp)
@@ -532,9 +841,9 @@ export default function PartyBoard3D({
     })
     resizeObserver.observe(container)
 
-    const lookTarget = new THREE.Vector3(0, 1.0, 0)
+    const lookTarget = new THREE.Vector3(0, 0.8, 0)
     const desiredCamPos = new THREE.Vector3(0, 19, 16)
-    const desiredLook = new THREE.Vector3(0, 1.0, 0)
+    const desiredLook = new THREE.Vector3(0, 0.8, 0)
 
     let rafId = 0
     const clock = new THREE.Clock()
@@ -555,9 +864,50 @@ export default function PartyBoard3D({
         mp.mesh.position.y = mp.baseY + Math.sin(elapsed * 2.8 + mp.phase) * 0.08
       }
 
-      // Position & animate 3D Golden Star above active Star node
+      // Tidepool Atoll: smoothly rise/lower translucent lagoon water
+      if (lagoonWaterRef.current) {
+        const isHighTide = gimmickRef.current?.tide === 'high'
+        const targetY = (isHighTide ? 0.24 : -0.34) + Math.sin(elapsed * 1.9) * 0.03
+        lagoonWaterRef.current.position.y = THREE.MathUtils.lerp(
+          lagoonWaterRef.current.position.y,
+          targetY,
+          0.06,
+        )
+        const targetOp = isHighTide ? 0.64 : 0.25
+        lagoonWaterRef.current.material.opacity = THREE.MathUtils.lerp(
+          lagoonWaterRef.current.material.opacity,
+          targetOp,
+          0.06,
+        )
+      }
+      if (oceanRingMesh) {
+        oceanRingMesh.position.y = -0.68 + Math.sin(elapsed * 1.3) * 0.04
+      }
+
+      // Gilded Express: scroll rail sleepers & puff locomotive steam
+      if (railSleepers.length > 0) {
+        for (const sl of railSleepers) {
+          sl.position.x -= dt * 6.5
+          if (sl.position.x < -17.6) sl.position.x += 35.2
+        }
+      }
+      if (steamPoints && steamPositions) {
+        const posAttr = steamPoints.geometry.getAttribute('position')
+        for (let i = 0; i < steamPositions.length / 3; i += 1) {
+          steamPositions[i * 3] -= dt * 3.8
+          steamPositions[i * 3 + 1] += dt * 0.7
+          if (steamPositions[i * 3] < -4.5) {
+            steamPositions[i * 3] = 11.3
+            steamPositions[i * 3 + 1] = 1.55 + Math.random() * 0.3
+            steamPositions[i * 3 + 2] = (Math.random() - 0.5) * 0.45
+          }
+        }
+        posAttr.needsUpdate = true
+      }
+
+      // Position & animate 3D Golden Star
       if (starGroupRef.current && starNodeIdRef.current !== null) {
-        const sp = nodeToWorld(starNodeIdRef.current)
+        const sp = nodeToWorld(board, starNodeIdRef.current)
         starGroupRef.current.position.set(
           sp.x,
           sp.y + 1.05 + Math.sin(elapsed * 3.1) * 0.18,
@@ -575,7 +925,7 @@ export default function PartyBoard3D({
         coinEntry.mesh.rotation.y = elapsed * 2.8 + coinEntry.phase
       }
 
-      // Animate 3D Pawns across both elevation tiers
+      // Animate 3D Pawns
       let activePawnPos = null
       for (const [playerId, entry] of pawnEntries.entries()) {
         const isActive = playerId === activePlayerIdRef.current
@@ -606,31 +956,36 @@ export default function PartyBoard3D({
       }
 
       // Opening Fly-In -> Smooth Follow / Overview Camera
+      const isWideTrain = boardId === 'gildedExpress'
       if (flyInActiveRef.current) {
         const ft = Math.min(1, (nowMs - flyInStartMs) / FLY_IN_MS)
         const ease = 1 - Math.pow(1 - ft, 3)
-        const sweepAngle = (1 - ease) * 0.9
+        const sweepAngle = (1 - ease) * 0.85
         const isPortrait = camera.aspect < 0.92
-        const endY = isPortrait ? 24 : 18.8
-        const endZ = isPortrait ? 18 : 15
-        const r = THREE.MathUtils.lerp(25, endZ, ease)
+        const endY = isPortrait ? 25 : isWideTrain ? 17.5 : 18.8
+        const endZ = isPortrait ? 20 : isWideTrain ? 18.5 : 15.5
+        const r = THREE.MathUtils.lerp(26, endZ, ease)
         camera.position.set(
           Math.sin(sweepAngle) * r,
           THREE.MathUtils.lerp(25, endY, ease),
           Math.cos(sweepAngle) * r,
         )
-        lookTarget.set(0, 1.0, 0)
+        lookTarget.set(0, 0.6, 0)
         if (ft >= 1) flyInActiveRef.current = false
       } else {
         if (cameraModeRef.current === 'follow' && activePawnPos) {
-          const cx = THREE.MathUtils.clamp(activePawnPos.x, -7.8, 7.8)
+          const cx = THREE.MathUtils.clamp(activePawnPos.x, -9.5, 9.5)
           const cz = THREE.MathUtils.clamp(activePawnPos.z, -7.8, 8.2)
-          desiredCamPos.set(cx * 0.88, activePawnPos.y + 7.2, cz + 8.0)
-          desiredLook.set(cx, activePawnPos.y + 0.5, cz - 0.5)
+          desiredCamPos.set(cx * 0.9, activePawnPos.y + 7.1, cz + 8.2)
+          desiredLook.set(cx, activePawnPos.y + 0.45, cz - 0.5)
         } else {
           const isPortrait = camera.aspect < 0.92
-          desiredCamPos.set(0, isPortrait ? 24 : 18.8, isPortrait ? 18 : 15)
-          desiredLook.set(0, 1.0, 0.2)
+          desiredCamPos.set(
+            0,
+            isPortrait ? 25 : isWideTrain ? 17.5 : 18.8,
+            isPortrait ? 20 : isWideTrain ? 18.5 : 15.5,
+          )
+          desiredLook.set(0, 0.6, 0.1)
         }
         camera.position.lerp(desiredCamPos, 0.08)
         lookTarget.lerp(desiredLook, 0.1)
@@ -661,6 +1016,7 @@ export default function PartyBoard3D({
       burstRef.current = null
       starGroupRef.current = null
       surgeBridgeRef.current = null
+      lagoonWaterRef.current = null
       disposeObjectTree(scene)
       renderer.dispose()
       if (renderer.domElement.parentNode === container) {
@@ -668,12 +1024,13 @@ export default function PartyBoard3D({
       }
       sceneRef.current = null
     }
-  }, [theme])
+  }, [boardId, theme])
 
   // Sync player pawns
   useEffect(() => {
     const scene = sceneRef.current
     if (!scene) return
+    const board = getPartyBoard(boardId)
     const map = pawnEntriesRef.current
     const nowMs = performance.now()
 
@@ -681,7 +1038,7 @@ export default function PartyBoard3D({
       const co = players.filter((o) => o.nodeId === p.nodeId)
       const slotIdx = co.findIndex((o) => o.id === p.id)
       const slot = getPawnSlotOffset(slotIdx, co.length)
-      const base = nodeToWorld(p.nodeId)
+      const base = nodeToWorld(board, p.nodeId)
       const nextTarget = new THREE.Vector3(base.x + slot.x, base.y, base.z + slot.z)
 
       let entry = map.get(p.id)
@@ -713,12 +1070,13 @@ export default function PartyBoard3D({
         entry.duration = 230
       }
     })
-  }, [players, theme])
+  }, [boardId, players, theme])
 
   // Sync 3D Coin Shower coins
   useEffect(() => {
     const scene = sceneRef.current
     if (!scene) return
+    const board = getPartyBoard(boardId)
     const map = coinEntriesRef.current
     const activeIds = new Set(boardCoins.map((c) => c.tileId))
 
@@ -735,7 +1093,7 @@ export default function PartyBoard3D({
 
     for (const coin of boardCoins) {
       if (map.has(coin.tileId)) continue
-      const pos = nodeToWorld(coin.tileId)
+      const pos = nodeToWorld(board, coin.tileId)
       const coinMesh = new THREE.Mesh(
         new THREE.CylinderGeometry(0.28, 0.28, 0.08, 20),
         new THREE.MeshStandardMaterial({
@@ -757,14 +1115,15 @@ export default function PartyBoard3D({
         phase: Math.random() * Math.PI * 2,
       })
     }
-  }, [boardCoins, theme])
+  }, [boardId, boardCoins, theme])
 
   // Trigger 3D burst + shake
   useEffect(() => {
     if (!fxEvent) return
+    const board = getPartyBoard(boardId)
     if (fxEvent.nodeId !== undefined && burstRef.current) {
       burstRef.current.spawnBurst(
-        nodeToWorld(fxEvent.nodeId),
+        nodeToWorld(board, fxEvent.nodeId),
         fxEvent.color || 0xf5b82e,
         fxEvent.count || 16,
       )
@@ -772,13 +1131,13 @@ export default function PartyBoard3D({
     if (fxEvent.shake) {
       shakeRef.current = Math.min(1, shakeRef.current + fxEvent.shake)
     }
-  }, [fxEvent])
+  }, [boardId, fxEvent])
 
   return (
     <div
       ref={containerRef}
       className="board-3d-canvas"
-      aria-label="3D Skyline Spire Party board"
+      aria-label={`3D ${getPartyBoard(boardId).name} Party board`}
     />
   )
 }

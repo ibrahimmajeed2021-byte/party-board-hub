@@ -9,8 +9,8 @@ import { DiceIcon, LadderIcon, SnakeIcon, StarIcon, TargetIcon } from './Icons'
 
 const PARTY_BOARDS = [
   { id: 'skylineSpire', name: 'Skyline Spire', playable: true },
-  { id: 'tidepoolAtoll', name: 'Tidepool Atoll', playable: false, badge: 'M4.5' },
-  { id: 'gildedExpress', name: 'Gilded Express', playable: false, badge: 'M4.5' },
+  { id: 'tidepoolAtoll', name: 'Tidepool Atoll', playable: true },
+  { id: 'gildedExpress', name: 'Gilded Express', playable: true },
 ]
 
 const PARTY_TURN_OPTIONS = [10, 15, 20, 25, 30, 50, 100]
