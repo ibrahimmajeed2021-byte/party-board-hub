@@ -105,21 +105,37 @@ export default function ItemMinigameModal({
   const isCpu = player?.type === 'cpu'
 
   const finishWith = useCallback(
-    (rewardObj, holdMs = 1050) => {
+    (rewardObj, cpuHoldMs = 1750) => {
       if (completedRef.current) return
       completedRef.current = true
       setResult(rewardObj)
       if (rewardObj.wonItemId) specialSpace()
       else coinGain()
 
-      setTimeout(() => {
-        onComplete(rewardObj)
-      }, holdMs)
+      // CPUs auto-continue after a readable hold; Humans tap Continue / Space
+      if (isCpu) {
+        setTimeout(() => {
+          onComplete(rewardObj)
+        }, cpuHoldMs)
+      }
     },
-    [onComplete],
+    [isCpu, onComplete],
   )
 
-  // CPU simulated quick flow (~1.1s)
+  // Space / Enter to continue for Humans once result is shown
+  useEffect(() => {
+    if (isCpu || !result) return undefined
+    function onKeyDown(e) {
+      if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) {
+        e.preventDefault()
+        onComplete(result)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isCpu, onComplete, result])
+
+  // CPU simulated readable flow
   const cpuWinChance = useMemo(() => {
     if (player?.difficulty === 'easy') return 0.45
     if (player?.difficulty === 'hard') return 0.85
@@ -131,8 +147,8 @@ export default function ItemMinigameModal({
     const t = setTimeout(() => {
       const won = Math.random() < cpuWinChance
       const picked = won ? featuredItem : null
-      finishWith(resolveReward(player, picked), 1150)
-    }, 620)
+      finishWith(resolveReward(player, picked), 1750)
+    }, 820)
     return () => clearTimeout(t)
   }, [player, isCpu, cpuWinChance, featuredItem, finishWith])
 
@@ -497,6 +513,16 @@ export default function ItemMinigameModal({
                   )}{' '}
                   {result.summary}
                 </span>
+                {!isCpu && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    style={{ marginTop: 8 }}
+                    onClick={() => onComplete(result)}
+                  >
+                    Continue
+                  </button>
+                )}
               </div>
             )}
           </div>

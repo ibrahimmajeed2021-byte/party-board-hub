@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ChanceTimeModal from '../../components/ChanceTimeModal'
 import DiceOverlay from '../../components/DiceOverlay'
+import FullscreenButton from '../../components/FullscreenButton'
 import {
   BootIcon,
   BowserIcon,
@@ -1828,6 +1829,7 @@ export default function LudoGame({
           >
             {muted ? <VolumeOffIcon size={16} /> : <VolumeOnIcon size={16} />}
           </button>
+          <FullscreenButton className="btn-icon-only" />
         </div>
       </header>
 

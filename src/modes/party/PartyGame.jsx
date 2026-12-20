@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ChanceTimeModal from '../../components/ChanceTimeModal'
 import DiceOverlay from '../../components/DiceOverlay'
 import DuelModal from '../../components/DuelModal'
+import FullscreenButton from '../../components/FullscreenButton'
 import {
   CameraIcon,
   CoinIcon,
@@ -64,6 +65,17 @@ import {
 import PartyBoard3D from './PartyBoard3D'
 
 const CAMERA_STORAGE_KEY = 'pbh_camera_mode'
+
+const SPACE_LANDING_LABELS = {
+  item: { title: 'ITEM SPACE!', color: '#06B6D4' },
+  lucky: { title: 'LUCKY SPACE!', color: '#10B981' },
+  unlucky: { title: 'UNLUCKY SPACE!', color: '#F59E0B' },
+  event: { title: 'EVENT SPACE!', color: '#8B5CF6' },
+  bowser: { title: 'CHAOS SPACE!', color: '#EF4444' },
+  vs: { title: 'VS SPACE!', color: '#F97316' },
+  chanceTime: { title: 'CHANCE TIME!', color: '#EC4899' },
+  phantom: { title: 'PHANTOM BOOTH!', color: '#7C3AED' },
+}
 
 const HOMESTRETCH_TWISTS = [
   {
@@ -392,6 +404,7 @@ export default function PartyGame({
   const [pendingProLucky, setPendingProLucky] = useState(null)
   const [roamingAlly, setRoamingAlly] = useState(null)
   const [pendingAllyShowdown, setPendingAllyShowdown] = useState(null)
+  const [rollPopEvent, setRollPopEvent] = useState(null)
 
   const [starNodeId, setStarNodeId] = useState(() => board.pickNextStarNode(null))
   const [gimmickState, setGimmickState] = useState(() =>
@@ -685,6 +698,33 @@ export default function PartyGame({
     [clearBannerTimers],
   )
 
+  const announceSpaceLanding = useCallback(
+    (spaceType, player, onDone) => {
+      const cfg = SPACE_LANDING_LABELS[spaceType]
+      if (!cfg) {
+        onDone()
+        return
+      }
+      clearBannerTimers()
+      specialSpace()
+      setCenterBanner({
+        id: `${Date.now()}_${Math.random()}`,
+        kind: 'space',
+        title: cfg.title,
+        subtitle: player ? `${player.name} landed here!` : '',
+        color: cfg.color,
+        isFinal: spaceType === 'bowser',
+      })
+      const t = setTimeout(() => {
+        if (!mountedRef.current) return
+        setCenterBanner(null)
+        onDone()
+      }, 1050)
+      bannerTimersRef.current.push(t)
+    },
+    [clearBannerTimers],
+  )
+
   const beginPlayerTurnWithBanner = useCallback(
     (playerIdx, playerOverride = null) => {
       clearBannerTimers()
@@ -938,21 +978,22 @@ export default function PartyGame({
       }
 
       if (node.type === 'vs' || (isProRules && node.type === 'chanceTime')) {
-        let collectedPot = 0
-        for (const p of playersRef.current) {
-          const ante = Math.min(10, p.coins)
-          if (ante > 0) {
-            adjustCoins(p.id, -ante)
-            collectedPot += ante
+        announceSpaceLanding('vs', player, () => {
+          let collectedPot = 0
+          for (const p of playersRef.current) {
+            const ante = Math.min(10, p.coins)
+            if (ante > 0) {
+              adjustCoins(p.id, -ante)
+              collectedPot += ante
+            }
           }
-        }
-        const totalPot = Math.max(20, collectedPot)
-        specialSpace()
-        triggerFx(nodeId, '#f97316', 24, 0.24)
-        showBanner(`VS BATTLE! Pot: ${totalPot} Coins!`, null, '#f97316', 1650)
-        addLog(`VS Space! Everyone anted into a ${totalPot}-coin pot!`)
-        setPendingVsBattle({ potCoins: totalPot })
-        setPhase('vsMinigame')
+          const totalPot = Math.max(20, collectedPot)
+          triggerFx(nodeId, '#f97316', 24, 0.24)
+          showBanner(`VS BATTLE! Pot: ${totalPot} Coins!`, null, '#f97316', 1650)
+          addLog(`VS Space! Everyone anted into a ${totalPot}-coin pot!`)
+          setPendingVsBattle({ potCoins: totalPot })
+          setPhase('vsMinigame')
+        })
         return
       }
 
@@ -968,7 +1009,7 @@ export default function PartyGame({
         setStatusMessage(`${player.name} gained +${gained} coins!`)
         setTimeout(() => {
           if (mountedRef.current) advanceTurn()
-        }, 550)
+        }, player.type === 'cpu' ? 1100 : 700)
         return
       }
 
@@ -989,18 +1030,20 @@ export default function PartyGame({
         setStatusMessage(`${player.name} lost ${Math.abs(lost)} coins.`)
         setTimeout(() => {
           if (mountedRef.current) advanceTurn()
-        }, 550)
+        }, player.type === 'cpu' ? 1100 : 700)
         return
       }
 
       if (node.type === 'lucky') {
-        if (isProRules) {
-          setPendingProLucky({ playerId })
-          setPhase('proLucky')
-          return
-        }
-        setPendingRoulette({ playerId, spaceType: 'lucky' })
-        setPhase('roulette')
+        announceSpaceLanding('lucky', player, () => {
+          if (isProRules) {
+            setPendingProLucky({ playerId })
+            setPhase('proLucky')
+            return
+          }
+          setPendingRoulette({ playerId, spaceType: 'lucky' })
+          setPhase('roulette')
+        })
         return
       }
 
@@ -1012,42 +1055,46 @@ export default function PartyGame({
             misfortuneSpaces: (p.stats?.misfortuneSpaces || 0) + 1,
           },
         }))
-        if (isProRules) {
-          const ranked = rankPartyPlayers(playersRef.current)
-          const lastPlace = ranked[ranked.length - 1]
-          const gift = Math.min(7, player.coins)
-          if (lastPlace && lastPlace.id !== player.id && gift > 0) {
-            adjustCoins(player.id, -gift)
-            adjustCoins(lastPlace.id, gift)
-            showBanner(
-              `Pro Unlucky: ${player.name} gave ${gift} coins to ${lastPlace.name}!`,
-              null,
-              '#f59e0b',
-              1450,
-            )
-            addLog(`Unlucky Space (Pro): ${player.name} gave ${gift} coins to ${lastPlace.name}.`)
-          } else {
-            adjustCoins(player.id, -gift)
-            addLog(`Unlucky Space (Pro): ${player.name} lost ${gift} coins.`)
+        announceSpaceLanding('unlucky', player, () => {
+          if (isProRules) {
+            const ranked = rankPartyPlayers(playersRef.current)
+            const lastPlace = ranked[ranked.length - 1]
+            const gift = Math.min(7, player.coins)
+            if (lastPlace && lastPlace.id !== player.id && gift > 0) {
+              adjustCoins(player.id, -gift)
+              adjustCoins(lastPlace.id, gift)
+              showBanner(
+                `Pro Unlucky: ${player.name} gave ${gift} coins to ${lastPlace.name}!`,
+                null,
+                '#f59e0b',
+                1650,
+              )
+              addLog(`Unlucky Space (Pro): ${player.name} gave ${gift} coins to ${lastPlace.name}.`)
+            } else {
+              adjustCoins(player.id, -gift)
+              addLog(`Unlucky Space (Pro): ${player.name} lost ${gift} coins.`)
+            }
+            setTimeout(() => {
+              if (mountedRef.current) advanceTurn()
+            }, 1350)
+            return
           }
-          setTimeout(() => {
-            if (mountedRef.current) advanceTurn()
-          }, 580)
-          return
-        }
-        setPendingRoulette({ playerId, spaceType: 'unlucky' })
-        setPhase('roulette')
+          setPendingRoulette({ playerId, spaceType: 'unlucky' })
+          setPhase('roulette')
+        })
         return
       }
 
       if (node.type === 'item') {
         const ranked = rankPartyPlayers(playersRef.current)
         const rankIdx = ranked.findIndex((p) => p.id === playerId)
-        setPendingItemMinigame({
-          playerId,
-          isTrailing: rankIdx >= Math.ceil(ranked.length / 2),
+        announceSpaceLanding('item', player, () => {
+          setPendingItemMinigame({
+            playerId,
+            isTrailing: rankIdx >= Math.ceil(ranked.length / 2),
+          })
+          setPhase('itemMinigame')
         })
-        setPhase('itemMinigame')
         return
       }
 
@@ -1056,8 +1103,10 @@ export default function PartyGame({
           ...p,
           stats: { ...p.stats, eventSpaces: (p.stats?.eventSpaces || 0) + 1 },
         }))
-        setPendingChanceTime({ actorId: playerId })
-        setPhase('chanceTime')
+        announceSpaceLanding('chanceTime', player, () => {
+          setPendingChanceTime({ actorId: playerId })
+          setPhase('chanceTime')
+        })
         return
       }
 
@@ -1070,12 +1119,14 @@ export default function PartyGame({
           BOARD_EVENT_OUTCOMES[boardId] || BOARD_EVENT_OUTCOMES.skylineSpire
         const outcome =
           Math.random() < 0.65 ? boardOutcomes[0] : boardOutcomes[1]
-        setPendingSpaceEvent({
-          spaceType: 'event',
-          player,
-          outcome,
+        announceSpaceLanding('event', player, () => {
+          setPendingSpaceEvent({
+            spaceType: 'event',
+            player,
+            outcome,
+          })
+          setPhase('eventModal')
         })
-        setPhase('eventModal')
         return
       }
 
@@ -1085,33 +1136,35 @@ export default function PartyGame({
           stats: { ...p.stats, chaosSpaces: (p.stats?.chaosSpaces || 0) + 1 },
         }))
         triggerFx(nodeId, '#ef4444', 22, 0.35)
-        if (isProRules) {
-          snakeSlide()
-          if (player.stars >= 1) {
-            updatePlayerById(player.id, (p) => ({
-              ...p,
-              stars: Math.max(0, p.stars - 1),
-            }))
-            showBanner(`Chaos Space (Pro): ${player.name} lost 1 Star!`, null, '#ef4444', 1550)
-            addLog(`Chaos Space (Pro): ${player.name} lost 1 Golden Star!`)
-          } else {
-            const halfLoss = Math.floor(player.coins / 2)
-            if (halfLoss > 0) adjustCoins(player.id, -halfLoss)
-            showBanner(`Chaos Space (Pro): ${player.name} lost ${halfLoss} coins!`, null, '#ef4444', 1550)
-            addLog(`Chaos Space (Pro): ${player.name} lost half their coins (-${halfLoss})!`)
+        announceSpaceLanding('bowser', player, () => {
+          if (isProRules) {
+            snakeSlide()
+            if (player.stars >= 1) {
+              updatePlayerById(player.id, (p) => ({
+                ...p,
+                stars: Math.max(0, p.stars - 1),
+              }))
+              showBanner(`Chaos Space (Pro): ${player.name} lost 1 Star!`, null, '#ef4444', 1750)
+              addLog(`Chaos Space (Pro): ${player.name} lost 1 Golden Star!`)
+            } else {
+              const halfLoss = Math.floor(player.coins / 2)
+              if (halfLoss > 0) adjustCoins(player.id, -halfLoss)
+              showBanner(`Chaos Space (Pro): ${player.name} lost ${halfLoss} coins!`, null, '#ef4444', 1750)
+              addLog(`Chaos Space (Pro): ${player.name} lost half their coins (-${halfLoss})!`)
+            }
+            setTimeout(() => {
+              if (mountedRef.current) advanceTurn()
+            }, 1450)
+            return
           }
-          setTimeout(() => {
-            if (mountedRef.current) advanceTurn()
-          }, 620)
-          return
-        }
-        const outcome = pickWeightedOutcome('bowser')
-        setPendingSpaceEvent({
-          spaceType: 'bowser',
-          player,
-          outcome,
+          const outcome = pickWeightedOutcome('bowser')
+          setPendingSpaceEvent({
+            spaceType: 'bowser',
+            player,
+            outcome,
+          })
+          setPhase('eventModal')
         })
-        setPhase('eventModal')
         return
       }
 
@@ -1121,6 +1174,7 @@ export default function PartyGame({
       addLog,
       adjustCoins,
       advanceTurn,
+      announceSpaceLanding,
       board.nodeMap,
       boardId,
       isProRules,
@@ -1236,9 +1290,11 @@ export default function PartyGame({
         }
 
         if (board.nodeMap[nextNodeId]?.type === 'phantom') {
-          setPendingPhantom({ playerId, nodeId: nextNodeId })
-          setPhantomStep('menu')
-          setPhase('phantom')
+          announceSpaceLanding('phantom', latestPlayer, () => {
+            setPendingPhantom({ playerId, nodeId: nextNodeId })
+            setPhantomStep('menu')
+            setPhase('phantom')
+          })
           return
         }
 
@@ -1269,7 +1325,7 @@ export default function PartyGame({
         continueMovementRef.current?.()
       }, 360)
     },
-    [addLog, adjustCoins, board.nodeMap, showBanner, triggerFx, updatePlayerById],
+    [addLog, adjustCoins, announceSpaceLanding, board.nodeMap, showBanner, triggerFx, updatePlayerById],
   )
 
   const continueMovement = useCallback(() => {
@@ -1672,6 +1728,13 @@ export default function PartyGame({
         }
         const dashBonus = player.ally?.id === 'dash' ? 2 : 0
         const finalSteps = Math.max(1, total + turboBonus + dashBonus)
+
+        setRollPopEvent({
+          id: `${Date.now()}_${Math.random()}`,
+          playerId: player.id,
+          value: finalSteps,
+          color: player.color,
+        })
 
         addLog(
           `${player.name} rolled ${rolls.length > 1 ? `${rolls.join(' + ')} = ${total}` : total}${turboBonus ? ' (+5 Turbo)' : ''}${dashBonus ? ' (+2 Dash)' : ''}${turboBonus || dashBonus ? ` = ${finalSteps}!` : ''}.`,
@@ -2115,7 +2178,7 @@ export default function PartyGame({
       } else {
         handlePhantomSkip()
       }
-    }, 820)
+    }, 1250)
     return () => clearTimeout(t)
   }, [handlePhantomSkip, handlePhantomStealCoins, handlePhantomStealStar, pendingPhantom, phase])
 
@@ -2974,7 +3037,18 @@ export default function PartyGame({
           >
             ← Menu
           </button>
-          <span className="topbar-title">{board.name}</span>
+          <span className="slanted-dist-pill tabular">
+            <StarIcon size={13} />
+            <span>{activeDistToStar} to ★</span>
+          </span>
+          <span className="star-loc-pill">
+            <span>
+              {starZoneLabel} ({activeStarCost}🪙)
+            </span>
+          </span>
+        </div>
+
+        <div className="topbar-right">
           <span
             className={`round-pill tabular ${round === maxTurns ? 'round-pill--final' : ''}`}
           >
@@ -2982,21 +3056,11 @@ export default function PartyGame({
               ? `FINAL TURN (${round}/${maxTurns})`
               : `Turn ${round} / ${maxTurns}`}
           </span>
-        </div>
-
-        <div className="topbar-right">
           {isProRules && (
             <span className="status-badge status-badge--pro">
               PRO · ★ {getBonusStarDef(proBonusStarId).title}
             </span>
           )}
-          <span className="star-loc-pill">
-            <StarIcon size={13} />
-            <span>
-              {starZoneLabel} ({activeStarCost})
-            </span>
-          </span>
-
           {doubleSpacesActive && (
             <span className="status-badge status-badge--double">
               2× SPACES (+6/-6)
@@ -3050,116 +3114,11 @@ export default function PartyGame({
           >
             {muted ? <VolumeOffIcon size={15} /> : <VolumeOnIcon size={15} />}
           </button>
+          <FullscreenButton />
         </div>
       </header>
 
-      <div className="party-console-body">
-        {/* 4 Floating Corner Player Cards (Desktop: 4 corners over 3D stage; Mobile <=640px: 2x2 grid above stage) */}
-        <div className="corner-hud-grid" aria-label="Player standings">
-          {players.map((p, idx) => {
-            const isTurn = idx === currentPlayerIdx
-            const pops = coinPopups.filter((c) => c.playerId === p.id)
-            const rankLabel = liveRankById[p.id] || `${idx + 1}th`
-            return (
-              <div
-                key={p.id}
-                className={`corner-player-card corner-player-card--${idx} ${isTurn ? 'is-active' : ''}`}
-                style={{ '--player-accent': p.color }}
-              >
-                <div className="corner-card-top">
-                  <span className={`corner-rank-badge corner-rank-badge--${rankLabel}`}>
-                    {rankLabel}
-                  </span>
-                  <span
-                    className="corner-avatar"
-                    style={{ backgroundColor: p.color }}
-                    aria-hidden="true"
-                  >
-                    {p.name.slice(0, 1).toUpperCase()}
-                  </span>
-                  <span className="corner-player-name">
-                    {p.name}
-                    <span
-                      className={`align-dot align-dot--${p.alignment}`}
-                      title={
-                        p.alignment === 'bad'
-                          ? 'Red / Bad space team'
-                          : 'Blue / Good space team'
-                      }
-                    />
-                  </span>
-                  {p.type === 'cpu' && <span className="cpu-tag">CPU</span>}
-                </div>
-
-                <div className="corner-card-stats">
-                  <span className="hud-star-pill tabular">
-                    <StarIcon size={12} />
-                    {p.stars}
-                  </span>
-                  <span className="hud-coin-pill tabular">
-                    <CoinIcon size={13} />
-                    {p.coins}
-                  </span>
-                  <span className="hud-tile-tag tabular">
-                    {board.getShortZone(p.nodeId)}
-                  </span>
-                </div>
-
-                <div className="corner-card-bottom">
-                  <div className="corner-item-slots">
-                    {[0, 1, 2].map((slotIdx) => {
-                      const itemId = p.items[slotIdx]
-                      return (
-                        <span
-                          key={slotIdx}
-                          className={`corner-item-slot ${itemId ? 'has-item' : ''}`}
-                          title={itemId ? SHOP_ITEMS[itemId]?.name : 'Empty slot'}
-                        >
-                          {itemId ? <ItemIcon itemId={itemId} size={12} /> : null}
-                        </span>
-                      )
-                    })}
-                  </div>
-
-                  <div className="corner-status-pills">
-                    {p.ally && (
-                      <span
-                        className="mini-status mini-status--ally tabular"
-                        style={{
-                          backgroundColor: p.ally.accent || '#e0f2fe',
-                          borderColor: p.ally.color || '#0ea5e9',
-                          color: '#0f172a',
-                        }}
-                        title={`${p.ally.name}: ${p.ally.perkShort}`}
-                      >
-                        {p.ally.name} {p.ally.turnsLeft}T
-                      </span>
-                    )}
-                    {p.turboBoost && (
-                      <span className="mini-status mini-status--turbo">+5</span>
-                    )}
-                    {p.goldenBoot && (
-                      <span className="mini-status mini-status--boot">2×</span>
-                    )}
-                    {p.cursed && (
-                      <span className="mini-status mini-status--curse">CURSED</span>
-                    )}
-                  </div>
-                </div>
-
-                {pops.map((pop) => (
-                  <span
-                    key={pop.id}
-                    className={`coin-float ${pop.delta > 0 ? 'coin-float--pos' : 'coin-float--neg'} tabular`}
-                  >
-                    {pop.delta > 0 ? `+${pop.delta}` : pop.delta}
-                  </span>
-                ))}
-              </div>
-            )
-          })}
-        </div>
-
+      <div className="party-console-body party-console-body--strip">
         {/* Full-Bleed 3D Stage */}
         <div className="board-stage party-stage-full">
           <div className="board-3d-frame board-3d-frame--full">
@@ -3170,6 +3129,7 @@ export default function PartyGame({
               starNodeId={starNodeId}
               starDropTrigger={starDropTrigger}
               roamingAlly={roamingAlly}
+              rollPopEvent={rollPopEvent}
               gimmickState={gimmickState}
               cameraMode={activeCameraMode}
               theme={theme}
@@ -3187,11 +3147,6 @@ export default function PartyGame({
             <span className="party-toast-text">
               {statusMessage || activityLog[0]}
             </span>
-            {phase === 'ready' && (
-              <span className="party-toast-dist tabular">
-                {activeDistToStar} to ★
-              </span>
-            )}
           </div>
 
           {itemBanner && (
@@ -3525,6 +3480,99 @@ export default function PartyGame({
               </button>
             </div>
           )}
+
+          {/* Sleek Translucent Bottom Horizontal 4-Player Frosted Strip */}
+          <div className="bottom-player-strip" aria-label="Player standings">
+            {players.map((p, idx) => {
+              const isTurn = idx === currentPlayerIdx
+              const pops = coinPopups.filter((c) => c.playerId === p.id)
+              const rankLabel = liveRankById[p.id] || `${idx + 1}th`
+              return (
+                <div
+                  key={p.id}
+                  className={`strip-player-slot ${isTurn ? 'is-active' : ''}`}
+                  style={{ '--player-accent': p.color }}
+                >
+                  <div className="strip-slot-main">
+                    <div className="strip-slot-header">
+                      <span className={`corner-rank-badge corner-rank-badge--${rankLabel}`}>
+                        {rankLabel}
+                      </span>
+                      <span
+                        className="corner-avatar"
+                        style={{ backgroundColor: p.color }}
+                        aria-hidden="true"
+                      >
+                        {p.name.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="strip-player-name">
+                        {p.name}
+                        <span className={`align-dot align-dot--${p.alignment}`} />
+                      </span>
+                    </div>
+
+                    <div className="strip-slot-counts">
+                      <span className="hud-star-pill tabular">
+                        <StarIcon size={12} />
+                        {p.stars}
+                      </span>
+                      <span className="hud-coin-pill tabular">
+                        <CoinIcon size={13} />
+                        {p.coins}
+                      </span>
+                      {p.ally && (
+                        <span
+                          className="mini-status mini-status--ally tabular"
+                          style={{
+                            backgroundColor: p.ally.accent || '#e0f2fe',
+                            borderColor: p.ally.color || '#0ea5e9',
+                            color: '#0f172a',
+                          }}
+                          title={`${p.ally.name}: ${p.ally.perkShort}`}
+                        >
+                          {p.ally.name} {p.ally.turnsLeft}T
+                        </span>
+                      )}
+                      {p.turboBoost && (
+                        <span className="mini-status mini-status--turbo">+5</span>
+                      )}
+                      {p.goldenBoot && (
+                        <span className="mini-status mini-status--boot">2×</span>
+                      )}
+                      {p.cursed && (
+                        <span className="mini-status mini-status--curse">1–3</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Up to 3 tiny vertical owned-item icons along the right edge */}
+                  <div className="strip-item-col" aria-label="Owned items">
+                    {[0, 1, 2].map((slotIdx) => {
+                      const itemId = p.items[slotIdx]
+                      return (
+                        <span
+                          key={slotIdx}
+                          className={`strip-item-pip ${itemId ? 'has-item' : ''}`}
+                          title={itemId ? SHOP_ITEMS[itemId]?.name : 'Empty slot'}
+                        >
+                          {itemId ? <ItemIcon itemId={itemId} size={11} /> : null}
+                        </span>
+                      )
+                    })}
+                  </div>
+
+                  {pops.map((pop) => (
+                    <span
+                      key={pop.id}
+                      className={`coin-float ${pop.delta > 0 ? 'coin-float--pos' : 'coin-float--neg'} tabular`}
+                    >
+                      {pop.delta > 0 ? `+${pop.delta}` : pop.delta}
+                    </span>
+                  ))}
+                </div>
+              )
+            })}
+          </div>
         </div>
       </div>
 

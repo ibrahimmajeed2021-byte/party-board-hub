@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import MainMenu from './components/MainMenu'
+import RotateLandscapePrompt from './components/RotateLandscapePrompt'
 import { loadSavedTheme } from './config/themes'
 import LudoGame from './modes/ludo/LudoGame'
 import PartyGame from './modes/party/PartyGame'
@@ -64,6 +65,7 @@ export default function App() {
           onBackToMenu={() => setScreen('menu')}
         />
       )}
+      {screen !== 'menu' && <RotateLandscapePrompt />}
     </div>
   )
 }

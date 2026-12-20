@@ -506,6 +506,50 @@ export function CameraIcon({ size = 16, className = '' }) {
   )
 }
 
+export function FullscreenEnterIcon({ size = 15, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function FullscreenExitIcon({ size = 15, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function RotatePhoneIcon({ size = 44, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className={className} aria-hidden="true">
+      <rect x="14" y="6" width="20" height="34" rx="4" fill="#EFF6FF" stroke="#1E293B" strokeWidth="2.6" />
+      <circle cx="24" cy="35" r="1.8" fill="#1E293B" />
+      <path
+        d="M8 22a16 16 0 0 1 28-10m0 0-5-.6m5 .6-.9 4.8"
+        stroke="#0EA5E9"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 export function SpaceIcon({ type, size = 14, className = '' }) {
   switch (type) {
     case 'start':

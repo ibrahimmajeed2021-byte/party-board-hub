@@ -7123,3 +7123,317 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   MILESTONE 6.1: HANDCRAFTED COMIC-INK TABLETOP POLISH & ROTATE-TO-LANDSCAPE
+   ========================================================================== */
+
+/* Crisp dark-navy comic ink outlines + warm-cream inner highlights */
+.panel,
+.modal-card,
+.hud-card,
+.party-turn-dock,
+.jamboree-host-card,
+.jamboree-order-card {
+  border: 2.5px solid #1e293b;
+  box-shadow:
+    0 5px 0 rgba(30, 41, 59, 0.26),
+    inset 0 2px 0 rgba(255, 253, 240, 0.95);
+}
+
+.corner-player-card {
+  border-width: 3px;
+  box-shadow:
+    0 0 0 2px #1e293b,
+    0 6px 0 rgba(30, 41, 59, 0.28),
+    inset 0 2px 0 rgba(255, 253, 240, 0.9);
+}
+
+.corner-player-card.is-active {
+  box-shadow:
+    0 0 0 2px #1e293b,
+    0 0 0 5px #facc15,
+    0 0 22px rgba(250, 204, 21, 0.72),
+    0 7px 0 rgba(30, 41, 59, 0.3);
+}
+
+.party-toast-pill {
+  border: 2.5px solid #1e293b;
+  background: rgba(255, 253, 247, 0.96);
+  box-shadow: 0 4px 0 rgba(30, 41, 59, 0.22);
+}
+
+.game-topbar .btn-ghost,
+.round-pill,
+.turn-pill,
+.star-loc-pill {
+  border: 2px solid #1e293b;
+  box-shadow: 0 3px 0 rgba(30, 41, 59, 0.24);
+}
+
+/* Lively Tilted Comic-Pop Turn & Space Landing Banners */
+.jamboree-turn-banner-inner {
+  transform: rotate(-1.5deg);
+  border: 3.5px solid #1e293b;
+  box-shadow:
+    0 8px 0 #1e293b,
+    0 22px 42px rgba(15, 23, 42, 0.34),
+    inset 0 3px 0 rgba(255, 255, 255, 0.92);
+  animation: party-spring-pop 0.38s cubic-bezier(0.2, 1.45, 0.35, 1);
+}
+
+.jamboree-turn-banner--space .jamboree-turn-banner-inner {
+  background: linear-gradient(180deg, #fffdf7 0%, #fef9c3 100%);
+  border-color: #1e293b;
+}
+
+.jamboree-turn-banner-title {
+  text-shadow:
+    0 2px 0 rgba(255, 255, 255, 0.9),
+    0 4px 0 rgba(30, 41, 59, 0.16);
+}
+
+@keyframes party-spring-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) rotate(-5deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06) rotate(-1.2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-1.5deg);
+  }
+}
+
+/* Mobile Portrait -> Rotate to Landscape Prompt */
+.rotate-landscape-overlay {
+  display: none;
+}
+
+@media (max-width: 640px) and (orientation: portrait) and (pointer: coarse) {
+  .rotate-landscape-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+}
+
+.rotate-landscape-card {
+  width: min(92vw, 330px);
+  background: linear-gradient(180deg, #ffffff 0%, #fffdf7 100%);
+  border: 3px solid #1e293b;
+  border-radius: 24px;
+  padding: 24px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 7px 0 #1e293b;
+}
+
+.rotate-phone-anim {
+  display: inline-flex;
+  animation: rotate-phone-hint 2.2s ease-in-out infinite;
+}
+
+@keyframes rotate-phone-hint {
+  0%,
+  20% {
+    transform: rotate(0deg);
+  }
+  55%,
+  75% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.rotate-landscape-title {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.rotate-landscape-desc {
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: #475569;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   CLEAN CONSOLE TOP PILLS, BOTTOM 4-PLAYER STRIP & PARCHMENT MINIGAME FRAME
+   ========================================================================== */
+.slanted-dist-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px;
+  border-radius: 10px;
+  transform: skewX(-10deg);
+  background: linear-gradient(180deg, #312e81 0%, #1e1b4b 100%);
+  border: 2px solid #facc15;
+  color: #fef08a;
+  font-size: 0.82rem;
+  font-weight: 900;
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.35);
+}
+
+.slanted-dist-pill > * {
+  transform: skewX(10deg);
+}
+
+/* Translucent Bottom Horizontal 4-Player Frosted Strip */
+.bottom-player-strip {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  z-index: 19;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  pointer-events: none;
+}
+
+.strip-player-slot {
+  position: relative;
+  pointer-events: auto;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 16px;
+  background: rgba(255, 253, 247, 0.92);
+  backdrop-filter: blur(10px);
+  border: 2.5px solid #1e293b;
+  border-top: 4px solid var(--player-accent, #0ea5e9);
+  box-shadow:
+    0 4px 0 rgba(30, 41, 59, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.strip-player-slot.is-active {
+  transform: translateY(-4px);
+  box-shadow:
+    0 0 0 3px #facc15,
+    0 0 20px rgba(250, 204, 21, 0.65),
+    0 6px 0 rgba(30, 41, 59, 0.28);
+}
+
+.strip-slot-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.strip-slot-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.strip-player-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.strip-slot-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Up to 3 tiny vertical owned-item icons along right edge */
+.strip-item-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.strip-item-pip {
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  border: 1.5px dashed #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #1e293b;
+}
+
+.strip-item-pip.has-item {
+  background: #ffffff;
+  border-style: solid;
+  border-color: #1e293b;
+}
+
+/* Float Turn Dock, Host Cards, Junction Bar & Map Bar cleanly ABOVE the bottom 4P strip */
+.party-console-body--strip .party-turn-dock,
+.party-console-body--strip .jamboree-host-card,
+.party-console-body--strip .jamboree-order-card,
+.party-console-body--strip .junction-floating-bar,
+.party-console-body--strip .map-view-floating-bar {
+  bottom: 92px;
+}
+
+.party-console-body--strip .party-toast-pill {
+  max-width: min(calc(100% - 28px), 520px);
+}
+
+/* Warm Cream / Parchment Scroll Frame for Minigame Roulette & 3-Game Vote */
+.modal-card--minigame {
+  background: linear-gradient(180deg, #fffdf5 0%, #fef3c7 100%);
+  border: 3px solid #1e293b;
+  box-shadow:
+    0 8px 0 #1e293b,
+    0 24px 48px rgba(15, 23, 42, 0.34),
+    inset 0 3px 0 rgba(255, 255, 255, 0.9);
+}
+
+@media (max-width: 640px) {
+  .bottom-player-strip {
+    position: static;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    margin-top: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .party-console-body--strip .party-turn-dock,
+  .party-console-body--strip .jamboree-host-card,
+  .party-console-body--strip .jamboree-order-card,
+  .party-console-body--strip .junction-floating-bar,
+  .party-console-body--strip .map-view-floating-bar {
+    bottom: 10px;
+  }
+}

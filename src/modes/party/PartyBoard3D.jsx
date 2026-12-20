@@ -4,13 +4,13 @@ import { getThemeConfig } from '../../config/themes'
 import {
   buildBoardEnvironment,
   createBurstSystem,
+  createCircularDiscTexture,
   createMiniTileProp,
-  createRichTileTexture,
 } from '../shared/boardEnvironment3D'
 import { getPartyBoard } from './boards'
 
-const TILE_SIZE = 1.62
-const TILE_HEIGHT = 0.36
+const TILE_RADIUS = 0.92
+const TILE_HEIGHT = 0.24
 const TILE_TOP_OFFSET = TILE_HEIGHT / 2
 
 const PARTY_TILE_THEME = {
@@ -251,6 +251,439 @@ function buildPalmTree(x, z, scale = 1) {
   return group
 }
 
+function buildGhostNpc(x, y, z) {
+  const group = new THREE.Group()
+  const whiteMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    emissive: 0xe2e8f0,
+    emissiveIntensity: 0.22,
+    roughness: 0.35,
+  })
+  const inkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: 0xc4b5fd,
+    emissive: 0x7c3aed,
+    emissiveIntensity: 0.9,
+    roughness: 0.2,
+  })
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 14), whiteMat)
+  body.scale.set(1, 1.15, 1)
+  body.position.y = 0.72
+  body.castShadow = true
+  group.add(body)
+
+  const eyeGeo = new THREE.SphereGeometry(0.06, 8, 8)
+  const eyeL = new THREE.Mesh(eyeGeo, inkMat)
+  eyeL.position.set(-0.14, 0.8, 0.36)
+  const eyeR = new THREE.Mesh(eyeGeo, inkMat)
+  eyeR.position.set(0.14, 0.8, 0.36)
+  group.add(eyeL, eyeR)
+
+  const armGeo = new THREE.SphereGeometry(0.11, 10, 8)
+  const armL = new THREE.Mesh(armGeo, whiteMat)
+  armL.position.set(-0.42, 0.68, 0.14)
+  const armR = new THREE.Mesh(armGeo, whiteMat)
+  armR.position.set(0.42, 0.68, 0.14)
+  group.add(armL, armR)
+
+  const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), lanternMat)
+  lantern.position.set(0.55, 0.56, 0.25)
+  group.add(lantern)
+
+  group.position.set(x, y, z)
+  return { mesh: group, baseY: y, phase: Math.random() * Math.PI * 2 }
+}
+
+function buildMerchantStallNpc(x, y, z) {
+  const group = new THREE.Group()
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8 })
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xff4d6d, roughness: 0.4 })
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
+  const greenMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.35 })
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55 })
+
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.52, 0.58), woodMat)
+  counter.position.y = 0.26
+  counter.castShadow = true
+  group.add(counter)
+
+  // Posts + striped market awning
+  const postGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.15, 6)
+  for (const px of [-0.52, 0.52]) {
+    const post = new THREE.Mesh(postGeo, woodMat)
+    post.position.set(px, 0.68, -0.22)
+    group.add(post)
+  }
+  for (let i = 0; i < 4; i += 1) {
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.1, 0.72),
+      i % 2 === 0 ? redMat : whiteMat,
+    )
+    stripe.position.set(-0.48 + i * 0.32, 1.24, 0.02)
+    stripe.rotation.x = 0.22
+    group.add(stripe)
+  }
+
+  // Cute Merchant figurine behind counter
+  const merchant = new THREE.Group()
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.4, 10), greenMat)
+  torso.position.y = 0.58
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), skinMat)
+  head.position.y = 0.88
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.24, 10), greenMat)
+  cap.position.y = 1.08
+  merchant.add(torso, head, cap)
+  merchant.position.z = -0.14
+  group.add(merchant)
+
+  group.position.set(x, y, z)
+  return { mesh: merchant, baseY: 0, phase: Math.random() * Math.PI * 2, root: group }
+}
+
+function buildJunctionSignpost(node, targetNodes) {
+  const group = new THREE.Group()
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 })
+  const arrowColors = [0xfacc15, 0x38bdf8, 0x10b981]
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 1.15, 7), woodMat)
+  pole.position.y = 0.56
+  pole.castShadow = true
+  group.add(pole)
+
+  targetNodes.slice(0, 2).forEach((tNode, idx) => {
+    const dx = tNode.x - node.x
+    const dz = tNode.z - node.z
+    const ang = Math.atan2(dx, dz)
+    const sign = new THREE.Mesh(
+      new THREE.ConeGeometry(0.14, 0.56, 4),
+      new THREE.MeshStandardMaterial({
+        color: arrowColors[idx % arrowColors.length],
+        roughness: 0.35,
+      }),
+    )
+    sign.rotation.x = Math.PI / 2
+    const holder = new THREE.Group()
+    holder.position.y = 0.96 - idx * 0.24
+    holder.rotation.y = ang
+    sign.position.z = 0.26
+    holder.add(sign)
+    group.add(holder)
+  })
+
+  // Offset neatly just off the tile corner
+  group.position.set(node.x - 0.92, node.y, node.z - 0.82)
+  return group
+}
+
+function buildMushroomCluster(x, y, z) {
+  const group = new THREE.Group()
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.7 })
+  const capMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
+  const dotMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
+  const specs = [
+    [0, 0, 1],
+    [0.42, 0.24, 0.68],
+    [-0.35, 0.28, 0.58],
+  ]
+  for (const [ox, oz, sc] of specs) {
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11 * sc, 0.14 * sc, 0.42 * sc, 8),
+      stemMat,
+    )
+    stem.position.set(ox, 0.21 * sc, oz)
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28 * sc, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      capMat,
+    )
+    cap.position.set(ox, 0.38 * sc, oz)
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.06 * sc, 8, 6), dotMat)
+    dot.position.set(ox + 0.1 * sc, 0.58 * sc, oz + 0.08 * sc)
+    group.add(stem, cap, dot)
+  }
+  group.position.set(x, y, z)
+  return group
+}
+
+function buildSmilingTreeGuardian(x, y, z) {
+  const group = new THREE.Group()
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 })
+  const leafMat = new THREE.MeshStandardMaterial({
+    color: 0x22c55e,
+    emissive: 0x15803d,
+    emissiveIntensity: 0.18,
+    roughness: 0.6,
+    flatShading: true,
+  })
+  const inkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+  const cheekMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.4 })
+
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.85, 1.9, 10), trunkMat)
+  trunk.position.y = 0.95
+  trunk.castShadow = true
+  group.add(trunk)
+
+  // Friendly eyes & rosy cheeks on the trunk
+  const eyeGeo = new THREE.SphereGeometry(0.08, 8, 8)
+  const eyeL = new THREE.Mesh(eyeGeo, inkMat)
+  eyeL.position.set(-0.22, 1.15, 0.64)
+  const eyeR = new THREE.Mesh(eyeGeo, inkMat)
+  eyeR.position.set(0.22, 1.15, 0.64)
+  const cheekGeo = new THREE.SphereGeometry(0.07, 8, 8)
+  const cheekL = new THREE.Mesh(cheekGeo, cheekMat)
+  cheekL.position.set(-0.36, 0.98, 0.6)
+  const cheekR = new THREE.Mesh(cheekGeo, cheekMat)
+  cheekR.position.set(0.36, 0.98, 0.6)
+  group.add(eyeL, eyeR, cheekL, cheekR)
+
+  // Lush layered canopy
+  const canopy = new THREE.Group()
+  for (const [cx, cy, cz, r] of [
+    [0, 2.35, 0, 1.25],
+    [-0.78, 2.0, 0.35, 0.85],
+    [0.78, 2.05, -0.25, 0.88],
+    [0.15, 3.05, 0.1, 0.82],
+  ]) {
+    const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leafMat)
+    puff.position.set(cx, cy, cz)
+    puff.castShadow = true
+    canopy.add(puff)
+  }
+  group.add(canopy)
+  group.position.set(x, y, z)
+  return { root: group, swayTarget: canopy }
+}
+
+function buildSegmentedCaterpillar(x, y, z) {
+  const group = new THREE.Group()
+  const segColors = [0xfacc15, 0xfb923c, 0xfacc15, 0xfb923c, 0x34d399]
+  const inkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+  const segments = []
+  for (let i = 0; i < segColors.length; i += 1) {
+    const seg = new THREE.Mesh(
+      new THREE.SphereGeometry(i === 0 ? 0.36 : 0.3, 12, 10),
+      new THREE.MeshStandardMaterial({ color: segColors[i], roughness: 0.35 }),
+    )
+    seg.position.set(i * 0.48 - 0.96, 0.32, Math.sin(i * 0.9) * 0.22)
+    seg.castShadow = true
+    group.add(seg)
+    segments.push(seg)
+  }
+  // Cute eyes on head segment
+  const eyeGeo = new THREE.SphereGeometry(0.055, 8, 8)
+  const eyeL = new THREE.Mesh(eyeGeo, inkMat)
+  eyeL.position.set(-1.18, 0.44, 0.18)
+  const eyeR = new THREE.Mesh(eyeGeo, inkMat)
+  eyeR.position.set(-1.18, 0.44, -0.14)
+  group.add(eyeL, eyeR)
+  group.position.set(x, y, z)
+  return { root: group, segments }
+}
+
+function createRollNumberSprite(value, color = '#FACC15') {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')
+
+  ctx.font = '900 156px -apple-system, BlinkMacSystemFont, Inter, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+
+  // Crisp dark drop shadow + thick white border + bright candy fill
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.35)'
+  ctx.fillText(String(value), 132, 140)
+
+  ctx.lineWidth = 28
+  ctx.strokeStyle = '#1E293B'
+  ctx.strokeText(String(value), 128, 128)
+
+  ctx.lineWidth = 18
+  ctx.strokeStyle = '#FFFFFF'
+  ctx.strokeText(String(value), 128, 128)
+
+  ctx.fillStyle = color || '#FACC15'
+  ctx.fillText(String(value), 128, 128)
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false,
+  })
+  const sprite = new THREE.Sprite(mat)
+  sprite.scale.set(1.65, 1.65, 1)
+  return sprite
+}
+
+function buildGalleriaScenery(scene) {
+  // Sunlit cream-and-gold glass sky arches + central fountain ring + pastel awnings + balloon bundles
+  const archMat = new THREE.MeshStandardMaterial({
+    color: 0xfffbeb,
+    roughness: 0.35,
+    metalness: 0.2,
+  })
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    emissive: 0xb45309,
+    emissiveIntensity: 0.28,
+    roughness: 0.25,
+    metalness: 0.65,
+  })
+  for (const rz of [-8.8, 8.8]) {
+    const arch = new THREE.Mesh(
+      new THREE.TorusGeometry(6.8, 0.22, 10, 36, Math.PI),
+      archMat,
+    )
+    arch.position.set(0, 1.8, rz)
+    scene.add(arch)
+  }
+
+  // Sparkling central fountain water ring on lower plaza
+  const fountain = new THREE.Mesh(
+    new THREE.RingGeometry(6.4, 7.1, 36),
+    new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.35,
+      roughness: 0.15,
+      side: THREE.DoubleSide,
+    }),
+  )
+  fountain.rotation.x = -Math.PI / 2
+  fountain.position.set(0, -0.17, -0.2)
+  scene.add(fountain)
+
+  // Floating pastel balloon bundles at the 4 plaza corners
+  const balloonColors = [0xff4d6d, 0xfacc15, 0x38bdf8, 0xa855f7]
+  for (const [bx, bz] of [
+    [-8.6, 8.2],
+    [8.6, 8.2],
+    [-8.6, -8.2],
+    [8.6, -8.2],
+  ]) {
+    scene.add(buildPalmTree(bx, bz, 0.72))
+    for (let i = 0; i < 3; i += 1) {
+      const b = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 12, 10),
+        new THREE.MeshStandardMaterial({
+          color: balloonColors[(i + Math.abs(Math.round(bx))) % balloonColors.length],
+          roughness: 0.25,
+        }),
+      )
+      b.position.set(bx + (i - 1) * 0.35, 3.2 + (i % 2) * 0.35, bz)
+      scene.add(b)
+    }
+  }
+
+  // Warm gold gallery finials
+  for (const [gx, gz] of [
+    [-6.2, -6.2],
+    [6.2, -6.2],
+    [-6.2, 6.2],
+    [6.2, 6.2],
+  ]) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), goldMat)
+    lamp.position.set(gx, 1.6, gz)
+    scene.add(lamp)
+  }
+}
+
+function buildAtollScenery(scene) {
+  // Rocky cliff volcano islet backdrop + red-and-white striped buoys + wooden pier posts
+  const cliffMat = new THREE.MeshStandardMaterial({
+    color: 0x92400e,
+    roughness: 0.88,
+    flatShading: true,
+  })
+  const greenCapMat = new THREE.MeshStandardMaterial({
+    color: 0x10b981,
+    roughness: 0.68,
+    flatShading: true,
+  })
+  const volcano = new THREE.Mesh(new THREE.ConeGeometry(4.2, 5.4, 8), cliffMat)
+  volcano.position.set(0, 1.9, -14.2)
+  scene.add(volcano)
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.26, 8, 16), greenCapMat)
+  rim.rotation.x = Math.PI / 2
+  rim.position.set(0, 4.3, -14.2)
+  scene.add(rim)
+
+  // Red-and-white buoys floating on the turquoise lagoon
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 })
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 })
+  const buoys = []
+  for (const [bx, bz] of [
+    [-11.2, 5.4],
+    [11.4, -4.6],
+    [-10.8, -6.5],
+    [10.8, 6.2],
+  ]) {
+    const buoy = new THREE.Group()
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.5, 12), redMat)
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.16, 12), whiteMat)
+    band.position.y = 0.06
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), whiteMat)
+    top.position.y = 0.36
+    buoy.add(base, band, top)
+    buoy.position.set(bx, -0.45, bz)
+    scene.add(buoy)
+    buoys.push({ mesh: buoy, baseY: -0.45, phase: bx + bz })
+  }
+  return buoys
+}
+
+function buildHighlandExpressScenery(scene) {
+  // Storybook highland meadow hills, layered pine trees, white flower tufts & wooden fences behind the train
+  const hillMat = new THREE.MeshStandardMaterial({
+    color: 0x34d399,
+    roughness: 0.75,
+    flatShading: true,
+  })
+  const pineMat = new THREE.MeshStandardMaterial({
+    color: 0x15803d,
+    roughness: 0.7,
+    flatShading: true,
+  })
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 })
+  const flowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
+
+  for (const [hx, hz, hr, hh] of [
+    [-9.5, -8.5, 4.4, 3.6],
+    [-1.5, -9.8, 5.2, 4.4],
+    [8.2, -8.8, 4.6, 3.8],
+  ]) {
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 7), hillMat)
+    hill.position.set(hx, hh / 2 - 1.3, hz)
+    scene.add(hill)
+  }
+
+  for (const [tx, tz] of [
+    [-11.5, -5.8],
+    [-6.2, -6.2],
+    [-0.5, -6.6],
+    [5.2, -6.0],
+    [10.8, -5.6],
+  ]) {
+    const tree = new THREE.Group()
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 1.2, 6), trunkMat)
+    trunk.position.y = 0.6
+    const tier1 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.8, 7), pineMat)
+    tier1.position.y = 1.8
+    const tier2 = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.5, 7), pineMat)
+    tier2.position.y = 2.75
+    tree.add(trunk, tier1, tier2)
+    tree.position.set(tx, -1.1, tz)
+    scene.add(tree)
+
+    const flower = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), flowerMat)
+    flower.position.set(tx + 0.7, -0.95, tz + 0.6)
+    scene.add(flower)
+  }
+}
+
 function disposeObjectTree(obj) {
   obj.traverse((child) => {
     if (child.geometry) child.geometry.dispose()
@@ -273,6 +706,7 @@ export default function PartyBoard3D({
   starNodeId,
   starDropTrigger = 0,
   roamingAlly = null,
+  rollPopEvent = null,
   gimmickState = {},
   cameraMode,
   theme = 'obsidian',
@@ -290,6 +724,7 @@ export default function PartyBoard3D({
   const flyInActiveRef = useRef(true)
   const pawnEntriesRef = useRef(new Map())
   const coinEntriesRef = useRef(new Map())
+  const rollPopRef = useRef(null)
   const starDropRef = useRef({ active: false, startMs: 0, burstFired: false })
 
   const cameraModeRef = useRef(cameraMode)
@@ -789,15 +1224,36 @@ export default function PartyBoard3D({
       }
     }
 
-    // ===== EXTRUDED 3D TILES + BEACONS + MINI 3D PROPS =====
-    const tileGeo = new THREE.BoxGeometry(TILE_SIZE, TILE_HEIGHT, TILE_SIZE)
-    const sideMat = new THREE.MeshStandardMaterial({
-      color: 0x151821,
-      roughness: 0.72,
+    // ===== SLEEK CIRCULAR GLOSSY TABLETOP DISCS + RIBBON PATHS + BEACONS =====
+    const tileGeo = new THREE.CylinderGeometry(
+      TILE_RADIUS,
+      TILE_RADIUS + 0.04,
+      TILE_HEIGHT,
+      28,
+    )
+    const rimGeo = new THREE.TorusGeometry(TILE_RADIUS + 0.01, 0.055, 8, 28)
+    const whiteRimMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.25,
+      metalness: 0.08,
+    })
+    const pathRibbonMat = new THREE.MeshStandardMaterial({
+      color: 0xfde68a,
+      roughness: 0.85,
+      metalness: 0.04,
     })
     const beaconGeo = new THREE.CylinderGeometry(0.68, 0.76, 0.42, 14, 1, true)
     const beacons = []
     const miniProps = []
+
+    // Grounded warm sandstone ribbon paths connecting consecutive nodes
+    for (const node of board.nodes) {
+      for (const nextId of node.next) {
+        const target = board.nodeMap[nextId]
+        if (!target || Math.abs(target.y - node.y) > 0.6) continue
+        scene.add(buildConnector(node, target, pathRibbonMat, 0.66))
+      }
+    }
 
     const eventTag =
       boardId === 'tidepoolAtoll'
@@ -814,9 +1270,8 @@ export default function PartyBoard3D({
           ? eventTag
           : themeTile.tag
 
-      const topTex = createRichTileTexture({
-        size: 192,
-        tileNumber: null,
+      const topTex = createCircularDiscTexture({
+        size: 256,
         tileType: node.type,
         bg: themeTile.bg,
         accent: themeTile.accent,
@@ -824,21 +1279,19 @@ export default function PartyBoard3D({
       })
       const topMat = new THREE.MeshStandardMaterial({
         map: topTex,
-        roughness: 0.6,
+        roughness: 0.32,
         metalness: 0.08,
       })
-      const mesh = new THREE.Mesh(tileGeo, [
-        sideMat,
-        sideMat,
-        topMat,
-        sideMat,
-        sideMat,
-        sideMat,
-      ])
+      const mesh = new THREE.Mesh(tileGeo, [whiteRimMat, topMat, whiteRimMat])
       mesh.position.set(node.x, node.y, node.z)
       mesh.receiveShadow = true
       mesh.castShadow = true
       scene.add(mesh)
+
+      const outerRim = new THREE.Mesh(rimGeo, whiteRimMat)
+      outerRim.rotation.x = Math.PI / 2
+      outerRim.position.set(node.x, node.y + TILE_HEIGHT / 2 + 0.01, node.z)
+      scene.add(outerRim)
 
       const topPos = new THREE.Vector3(node.x, node.y + TILE_TOP_OFFSET, node.z)
       if (BEACON_TYPES.has(node.type)) {
@@ -868,6 +1321,74 @@ export default function PartyBoard3D({
         scene.add(mp.mesh)
         miniProps.push(mp)
       }
+    }
+
+    // ===== LIVING 3D BOARD NPCs, JUNCTION SIGNPOSTS & WHIMSICAL SCENERY =====
+    const npcBobbers = []
+    let centerpieceSway = null
+    let caterpillarProp = null
+
+    for (const node of board.nodes) {
+      if (node.type === 'phantom') {
+        const ghost = buildGhostNpc(node.x + 1.18, node.y, node.z - 0.95)
+        scene.add(ghost.mesh)
+        npcBobbers.push(ghost)
+      } else if (node.type === 'shop') {
+        const stall = buildMerchantStallNpc(node.x - 1.15, node.y, node.z - 1.05)
+        scene.add(stall.root)
+        npcBobbers.push(stall)
+      }
+
+      const branchIds = [...(node.next || [])]
+      if (node.surgeShortcutTo !== undefined) branchIds.push(node.surgeShortcutTo)
+      if (node.lowTideShortcutTo !== undefined) branchIds.push(node.lowTideShortcutTo)
+      if (branchIds.length > 1 || node.type === 'start') {
+        const targets = branchIds.map((id) => board.nodeMap[id]).filter(Boolean)
+        if (targets.length > 0) {
+          scene.add(buildJunctionSignpost(node, targets))
+        }
+      }
+    }
+
+    if (boardId === 'skylineSpire') {
+      buildGalleriaScenery(scene)
+      // Smiling Tree Guardian centerpiece + mushroom clusters around the plaza
+      const guardian = buildSmilingTreeGuardian(0, 2.14, -0.2)
+      scene.add(guardian.root)
+      centerpieceSway = guardian.swayTarget
+      for (const [mx, mz] of [
+        [-6.2, 4.2],
+        [6.1, -3.4],
+        [-3.6, -6.1],
+      ]) {
+        scene.add(buildMushroomCluster(mx, -0.18, mz))
+      }
+    } else if (boardId === 'tidepoolAtoll') {
+      const buoys = buildAtollScenery(scene)
+      npcBobbers.push(...buoys)
+      // Wiggling segmented garden caterpillar + coral mushrooms near boardwalk
+      caterpillarProp = buildSegmentedCaterpillar(-5.0, 0.25, -2.6)
+      scene.add(caterpillarProp.root)
+      scene.add(buildMushroomCluster(5.8, 0.25, 2.2))
+    } else if (boardId === 'gildedExpress') {
+      buildHighlandExpressScenery(scene)
+      // Vintage luggage trunks & smiling guardian mascot on Lounge Roof
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 })
+      const claspMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.25 })
+      for (const [tx, tz] of [
+        [-8.6, 0.2],
+        [0.4, -0.1],
+        [7.8, 0.2],
+      ]) {
+        const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.48, 0.52), trunkMat)
+        trunk.position.set(tx, 0.52, tz)
+        trunk.castShadow = true
+        const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.55), claspMat)
+        clasp.position.set(tx, 0.56, tz)
+        scene.add(trunk, clasp)
+      }
+      caterpillarProp = buildSegmentedCaterpillar(-3.4, 0.3, -0.2)
+      scene.add(caterpillarProp.root)
     }
 
     // Pulsing 3D Golden Star Pedestal
@@ -970,6 +1491,44 @@ export default function PartyBoard3D({
       for (const mp of miniProps) {
         mp.mesh.rotation.y = elapsed * 1.9 + mp.phase
         mp.mesh.position.y = mp.baseY + Math.sin(elapsed * 2.8 + mp.phase) * 0.08
+      }
+      for (const npc of npcBobbers) {
+        npc.mesh.position.y = npc.baseY + Math.sin(elapsed * 2.6 + npc.phase) * 0.1
+        npc.mesh.rotation.y = Math.sin(elapsed * 1.4 + npc.phase) * 0.18
+      }
+      if (centerpieceSway) {
+        centerpieceSway.rotation.z = Math.sin(elapsed * 1.35) * 0.045
+      }
+      if (caterpillarProp) {
+        caterpillarProp.segments.forEach((seg, idx) => {
+          seg.position.y = 0.32 + Math.sin(elapsed * 3.8 - idx * 0.7) * 0.07
+        })
+      }
+
+      // Animate Floating 3D Roll Number Sprite above active pawn
+      if (rollPopRef.current) {
+        const rp = rollPopRef.current
+        const age = (nowMs - rp.startMs) / 1000
+        if (age >= 1.55) {
+          scene.remove(rp.sprite)
+          rp.sprite.material.map?.dispose()
+          rp.sprite.material.dispose()
+          rollPopRef.current = null
+        } else {
+          const entry = pawnEntries.get(rp.playerId)
+          if (entry) {
+            const lift = Math.min(1, age * 4) * 0.65
+            rp.sprite.position.set(
+              entry.mesh.position.x,
+              entry.mesh.position.y + 1.85 + lift,
+              entry.mesh.position.z,
+            )
+          }
+          const fade = age > 1.1 ? Math.max(0, 1 - (age - 1.1) / 0.45) : 1
+          rp.sprite.material.opacity = fade
+          const popScale = age < 0.22 ? 0.6 + (age / 0.22) * 1.15 : 1.65
+          rp.sprite.scale.set(popScale, popScale, 1)
+        }
       }
 
       // Tidepool Atoll: smoothly rise/lower translucent lagoon water
@@ -1298,6 +1857,35 @@ export default function PartyBoard3D({
       })
     }
   }, [boardId, boardCoins, theme])
+
+  // Trigger large bold outlined floating 3D roll number above pawn
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene || !rollPopEvent) return
+    if (rollPopRef.current) {
+      scene.remove(rollPopRef.current.sprite)
+      rollPopRef.current.sprite.material.map?.dispose()
+      rollPopRef.current.sprite.material.dispose()
+      rollPopRef.current = null
+    }
+    const entry = pawnEntriesRef.current.get(rollPopEvent.playerId)
+    if (!entry) return
+    const sprite = createRollNumberSprite(rollPopEvent.value, rollPopEvent.color)
+    sprite.position.set(
+      entry.mesh.position.x,
+      entry.mesh.position.y + 1.9,
+      entry.mesh.position.z,
+    )
+    scene.add(sprite)
+    if (burstRef.current) {
+      burstRef.current.spawnBurst(entry.mesh.position, 0xfacc15, 16)
+    }
+    rollPopRef.current = {
+      sprite,
+      playerId: rollPopEvent.playerId,
+      startMs: performance.now(),
+    }
+  }, [rollPopEvent])
 
   // Trigger 3D burst + shake
   useEffect(() => {

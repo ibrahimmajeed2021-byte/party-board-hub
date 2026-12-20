@@ -111,189 +111,393 @@ export function createRichTileTexture({
   const ctx = canvas.getContext('2d')
   const s = size / 256
   const isGoldTile = tileType === 'start' || tileType === 'finish'
+  const ink = '#1E293B'
 
   // Vibrant glossy saturated gradient base
   const grad = ctx.createLinearGradient(0, 0, size, size)
-  grad.addColorStop(0, shadeHex(bg, 14))
+  grad.addColorStop(0, shadeHex(bg, 16))
   grad.addColorStop(0.55, bg)
-  grad.addColorStop(1, shadeHex(bg, -12))
+  grad.addColorStop(1, shadeHex(bg, -14))
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, size, size)
 
-  // Glossy Nintendo candy sheen across top-left
+  // Glossy candy specular sheen across top-left
   ctx.save()
   const sheen = ctx.createLinearGradient(0, 0, size * 0.72, size * 0.72)
-  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.34)')
-  sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)')
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.36)')
+  sheen.addColorStop(0.45, 'rgba(255, 255, 255, 0.12)')
   sheen.addColorStop(1, 'rgba(255, 255, 255, 0)')
   ctx.fillStyle = sheen
   ctx.beginPath()
   ctx.moveTo(0, 0)
-  ctx.lineTo(size * 0.82, 0)
+  ctx.lineTo(size * 0.85, 0)
   ctx.lineTo(0, size * 0.72)
   ctx.closePath()
   ctx.fill()
   ctx.restore()
 
-  // Subtle polka dot sheen on normal tiles
+  // Subtle polka dots on normal tiles
   if (tileType === 'normal') {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)'
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
     for (let x = 44; x <= 212; x += 42) {
       for (let y = 44; y <= 212; y += 42) {
         ctx.beginPath()
-        ctx.arc(x * s, y * s, 3.2 * s, 0, Math.PI * 2)
+        ctx.arc(x * s, y * s, 3.4 * s, 0, Math.PI * 2)
         ctx.fill()
       }
     }
   }
 
-  // Crisp glossy white inner frame + clean rim
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)'
-  ctx.lineWidth = 8 * s
-  ctx.strokeRect(10 * s, 10 * s, 236 * s, 236 * s)
+  // Crisp glossy white inner frame + bold comic ink outer outline
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)'
+  ctx.lineWidth = 9 * s
+  ctx.strokeRect(11 * s, 11 * s, 234 * s, 234 * s)
 
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.18)'
-  ctx.lineWidth = 3 * s
+  ctx.strokeStyle = ink
+  ctx.lineWidth = 5 * s
   ctx.strokeRect(4 * s, 4 * s, 248 * s, 248 * s)
 
-  // Corner glossy rivets
-  ctx.fillStyle = isGoldTile ? '#B45309' : 'rgba(255, 255, 255, 0.85)'
-  const rivetPos = [
+  // Corner rivets
+  ctx.fillStyle = isGoldTile
+    ? '#B45309'
+    : tileType === 'normal'
+      ? 'rgba(255, 255, 255, 0.9)'
+      : accent
+  for (const [rx, ry] of [
     [24, 24],
     [232, 24],
     [24, 232],
     [232, 232],
-  ]
-  for (const [rx, ry] of rivetPos) {
+  ]) {
     ctx.beginPath()
-    ctx.arc(rx * s, ry * s, 4.2 * s, 0, Math.PI * 2)
+    ctx.arc(rx * s, ry * s, 4 * s, 0, Math.PI * 2)
     ctx.fill()
   }
 
-  // Special tile top highlight strip
-  if (tileType !== 'normal') {
-    ctx.fillStyle = isGoldTile ? 'rgba(255, 255, 255, 0.45)' : accent
-    ctx.globalAlpha = isGoldTile ? 1 : 0.42
-    ctx.fillRect(14 * s, 14 * s, 228 * s, 14 * s)
-    ctx.globalAlpha = 1
-  }
+  // ===== HAND-CRAFTED ILLUSTRATED CANVAS EMBLEMS =====
+  const cx = 128 * s
+  const cy = (tileNumber !== null ? 132 : 114) * s
+  ctx.save()
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
 
-  // Checkerboard flourish on Start / Finish
-  if (isGoldTile) {
-    ctx.fillStyle = 'rgba(180, 83, 9, 0.25)'
-    for (let i = 0; i < 6; i += 1) {
-      if (i % 2 === 0) {
-        ctx.fillRect((20 + i * 36) * s, 212 * s, 36 * s, 18 * s)
-      }
+  if (tileType === 'lucky') {
+    // Bright 4-leaf clover + sparkle dots
+    const leafOffsets = [
+      [-22, -16],
+      [22, -16],
+      [-22, 18],
+      [22, 18],
+    ]
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 6 * s
+    // Stem
+    ctx.beginPath()
+    ctx.moveTo(cx, cy + 16 * s)
+    ctx.quadraticCurveTo(cx + 8 * s, cy + 44 * s, cx + 22 * s, cy + 52 * s)
+    ctx.stroke()
+    for (const [ox, oy] of leafOffsets) {
+      ctx.fillStyle = '#BEF264'
+      ctx.beginPath()
+      ctx.arc(cx + ox * s, cy + oy * s, 22 * s, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
     }
-  }
-
-  // Warning chevrons on Unlucky / Chaos
-  if (tileType === 'unlucky' || tileType === 'bowser') {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)'
-    ctx.lineWidth = 9 * s
+    ctx.fillStyle = '#FEF08A'
     ctx.beginPath()
-    ctx.moveTo(40 * s, 218 * s)
-    ctx.lineTo(128 * s, 194 * s)
-    ctx.lineTo(216 * s, 218 * s)
-    ctx.stroke()
-  }
-
-  // Crossed battle slash on VS Space
-  if (tileType === 'vs') {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)'
-    ctx.lineWidth = 10 * s
-    ctx.beginPath()
-    ctx.moveTo(46 * s, 52 * s)
-    ctx.lineTo(210 * s, 210 * s)
-    ctx.moveTo(210 * s, 52 * s)
-    ctx.lineTo(46 * s, 210 * s)
-    ctx.stroke()
-  }
-
-  // Spooky-cute glowing halo on Phantom Booth
-  if (tileType === 'phantom') {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
-    ctx.beginPath()
-    ctx.arc(128 * s, 136 * s, 68 * s, 0, Math.PI * 2)
+    ctx.arc(cx, cy + 1 * s, 8 * s, 0, Math.PI * 2)
     ctx.fill()
-  }
-
-  // Crisp coin ring emblem on Blue / Red
-  if (tileType === 'blue' || tileType === 'red') {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)'
-    ctx.lineWidth = 8 * s
+    // Tiny sparkle dots
+    for (const [sx, sy] of [
+      [-52, -40],
+      [54, -36],
+      [50, 38],
+    ]) {
+      ctx.fillStyle = '#FFFFFF'
+      ctx.beginPath()
+      ctx.arc(cx + sx * s, cy + sy * s, 5 * s, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  } else if (tileType === 'unlucky') {
+    // Grumpy storm cloud + bright yellow lightning bolt
+    ctx.fillStyle = '#E2E8F0'
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 6 * s
     ctx.beginPath()
-    ctx.arc(128 * s, 146 * s, 60 * s, 0, Math.PI * 2)
-    ctx.stroke()
-  }
-
-  // Sparkle burst on Lucky / Safe
-  if (tileType === 'lucky' || tileType === 'safe') {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)'
-    ctx.beginPath()
-    ctx.moveTo(128 * s, 64 * s)
-    ctx.lineTo(148 * s, 126 * s)
-    ctx.lineTo(210 * s, 146 * s)
-    ctx.lineTo(148 * s, 166 * s)
-    ctx.lineTo(128 * s, 226 * s)
-    ctx.lineTo(108 * s, 166 * s)
-    ctx.lineTo(46 * s, 146 * s)
-    ctx.lineTo(108 * s, 126 * s)
+    ctx.arc(cx - 28 * s, cy - 6 * s, 22 * s, Math.PI * 0.5, Math.PI * 1.65)
+    ctx.arc(cx - 4 * s, cy - 22 * s, 28 * s, Math.PI * 1.05, Math.PI * 1.92)
+    ctx.arc(cx + 28 * s, cy - 6 * s, 22 * s, Math.PI * 1.35, Math.PI * 0.5)
     ctx.closePath()
     ctx.fill()
-  }
-
-  // Awning stripes on Shop
-  if (tileType === 'shop') {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'
-    for (let i = 0; i < 5; i += 1) {
-      if (i % 2 === 0) {
-        ctx.fillRect((20 + i * 44) * s, 28 * s, 44 * s, 22 * s)
-      }
+    ctx.stroke()
+    // Lightning bolt
+    ctx.fillStyle = '#FDE047'
+    ctx.beginPath()
+    ctx.moveTo(cx + 4 * s, cy + 6 * s)
+    ctx.lineTo(cx - 14 * s, cy + 32 * s)
+    ctx.lineTo(cx + 2 * s, cy + 32 * s)
+    ctx.lineTo(cx - 8 * s, cy + 56 * s)
+    ctx.lineTo(cx + 22 * s, cy + 24 * s)
+    ctx.lineTo(cx + 6 * s, cy + 24 * s)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+  } else if (tileType === 'item') {
+    // Cute wrapped gift box with golden ribbon & bow
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 6 * s
+    // Box body
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillRect(cx - 42 * s, cy - 18 * s, 84 * s, 64 * s)
+    ctx.strokeRect(cx - 42 * s, cy - 18 * s, 84 * s, 64 * s)
+    // Lid
+    ctx.fillStyle = '#E0F2FE'
+    ctx.fillRect(cx - 48 * s, cy - 34 * s, 96 * s, 20 * s)
+    ctx.strokeRect(cx - 48 * s, cy - 34 * s, 96 * s, 20 * s)
+    // Golden ribbon cross
+    ctx.fillStyle = '#FACC15'
+    ctx.fillRect(cx - 11 * s, cy - 34 * s, 22 * s, 80 * s)
+    ctx.strokeRect(cx - 11 * s, cy - 34 * s, 22 * s, 80 * s)
+    // Bow loops
+    ctx.beginPath()
+    ctx.ellipse(cx - 18 * s, cy - 44 * s, 16 * s, 10 * s, -0.35, 0, Math.PI * 2)
+    ctx.ellipse(cx + 18 * s, cy - 44 * s, 16 * s, 10 * s, 0.35, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  } else if (tileType === 'phantom') {
+    // Playful cute ghost silhouette with round eyes
+    ctx.fillStyle = '#F8FAFC'
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 6 * s
+    ctx.beginPath()
+    ctx.arc(cx, cy - 12 * s, 38 * s, Math.PI, 0, false)
+    ctx.lineTo(cx + 38 * s, cy + 40 * s)
+    ctx.quadraticCurveTo(cx + 25 * s, cy + 28 * s, cx + 13 * s, cy + 40 * s)
+    ctx.quadraticCurveTo(cx, cy + 28 * s, cx - 13 * s, cy + 40 * s)
+    ctx.quadraticCurveTo(cx - 25 * s, cy + 28 * s, cx - 38 * s, cy + 40 * s)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    // Cute round eyes + blush
+    ctx.fillStyle = ink
+    ctx.beginPath()
+    ctx.arc(cx - 14 * s, cy - 10 * s, 7 * s, 0, Math.PI * 2)
+    ctx.arc(cx + 14 * s, cy - 10 * s, 7 * s, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#F472B6'
+    ctx.beginPath()
+    ctx.arc(cx - 24 * s, cy + 2 * s, 5 * s, 0, Math.PI * 2)
+    ctx.arc(cx + 24 * s, cy + 2 * s, 5 * s, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (tileType === 'bowser') {
+    // Spiked fiery hazard crown / flame crest
+    ctx.fillStyle = '#FACC15'
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 6 * s
+    ctx.beginPath()
+    ctx.moveTo(cx - 44 * s, cy + 32 * s)
+    ctx.lineTo(cx - 50 * s, cy - 22 * s)
+    ctx.lineTo(cx - 20 * s, cy + 2 * s)
+    ctx.lineTo(cx, cy - 42 * s)
+    ctx.lineTo(cx + 20 * s, cy + 2 * s)
+    ctx.lineTo(cx + 50 * s, cy - 22 * s)
+    ctx.lineTo(cx + 44 * s, cy + 32 * s)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    // Crimson center jewel
+    ctx.fillStyle = '#EF4444'
+    ctx.beginPath()
+    ctx.arc(cx, cy + 12 * s, 11 * s, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  } else if (tileType === 'vs') {
+    // Crossed lightning bolts clash emblem
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 6 * s
+    ctx.fillStyle = '#FEF08A'
+    for (const dir of [-1, 1]) {
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.rotate(dir * 0.58)
+      ctx.beginPath()
+      ctx.moveTo(-10 * s, -48 * s)
+      ctx.lineTo(14 * s, -4 * s)
+      ctx.lineTo(-2 * s, -4 * s)
+      ctx.lineTo(12 * s, 48 * s)
+      ctx.lineTo(-14 * s, 4 * s)
+      ctx.lineTo(2 * s, 4 * s)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      ctx.restore()
     }
+  } else if (tileType === 'shop') {
+    // Striped market awning + gold coin badge
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 5 * s
+    const stripeW = 24 * s
+    for (let i = 0; i < 4; i += 1) {
+      ctx.fillStyle = i % 2 === 0 ? '#FFFFFF' : '#FF4D6D'
+      ctx.fillRect(cx - 48 * s + i * stripeW, cy - 40 * s, stripeW, 30 * s)
+      ctx.strokeRect(cx - 48 * s + i * stripeW, cy - 40 * s, stripeW, 30 * s)
+    }
+    ctx.fillStyle = '#FACC15'
+    ctx.beginPath()
+    ctx.arc(cx, cy + 20 * s, 26 * s, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#92400E'
+    ctx.fillRect(cx - 4 * s, cy + 8 * s, 8 * s, 24 * s)
+  } else if (tileType === 'chanceTime') {
+    // Swirling twin arrows + gold star
+    ctx.strokeStyle = '#FFFFFF'
+    ctx.lineWidth = 10 * s
+    ctx.beginPath()
+    ctx.arc(cx, cy, 40 * s, 0.2, Math.PI * 0.85)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(cx, cy, 40 * s, Math.PI + 0.2, Math.PI * 1.85)
+    ctx.stroke()
+    // Center star
+    ctx.fillStyle = '#FACC15'
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 5 * s
+    ctx.beginPath()
+    for (let i = 0; i < 10; i += 1) {
+      const r = i % 2 === 0 ? 24 * s : 11 * s
+      const a = (i * Math.PI) / 5 - Math.PI / 2
+      if (i === 0) ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r)
+      else ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r)
+    }
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+  } else if (tileType === 'event') {
+    // Sparkling golden exclamation burst
+    ctx.fillStyle = '#FEF08A'
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 6 * s
+    ctx.beginPath()
+    ctx.roundRect(cx - 12 * s, cy - 44 * s, 24 * s, 56 * s, 10 * s)
+    ctx.fill()
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(cx, cy + 32 * s, 12 * s, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  } else if (tileType === 'blue' || tileType === 'red') {
+    // Bold coin ring emblem
+    ctx.fillStyle = tileType === 'blue' ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.18)'
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'
+    ctx.lineWidth = 7 * s
+    ctx.beginPath()
+    ctx.arc(cx, cy + 12 * s, 56 * s, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  } else if (isGoldTile || tileType === 'safe') {
+    // Glossy golden star crest + checkered flourish
+    ctx.fillStyle = 'rgba(180, 83, 9, 0.22)'
+    for (let i = 0; i < 6; i += 1) {
+      if (i % 2 === 0) ctx.fillRect((20 + i * 36) * s, 212 * s, 36 * s, 18 * s)
+    }
+    ctx.fillStyle = '#FFFFFF'
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 5 * s
+    ctx.beginPath()
+    for (let i = 0; i < 10; i += 1) {
+      const r = i % 2 === 0 ? 36 * s : 16 * s
+      const a = (i * Math.PI) / 5 - Math.PI / 2
+      if (i === 0) ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r)
+      else ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r)
+    }
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
   }
-
-  // Ribbon cross on Item Space
-  if (tileType === 'item') {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.26)'
-    ctx.fillRect(118 * s, 26 * s, 20 * s, 214 * s)
-    ctx.fillRect(16 * s, 136 * s, 224 * s, 20 * s)
-  }
+  ctx.restore()
 
   const labelColor = isGoldTile ? '#451A03' : '#FFFFFF'
-  const labelShadow = isGoldTile
-    ? 'rgba(255, 255, 255, 0.55)'
-    : 'rgba(15, 23, 42, 0.45)'
+  const labelOutline = isGoldTile ? 'rgba(255,255,255,0.8)' : ink
 
   // Tile number (top-left, Snakes & Ladders)
   if (tileNumber !== null && tileNumber !== undefined) {
-    ctx.font = `900 ${Math.round(44 * s)}px -apple-system, BlinkMacSystemFont, Inter, sans-serif`
+    ctx.font = `900 ${Math.round(42 * s)}px -apple-system, BlinkMacSystemFont, Inter, sans-serif`
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
-    ctx.fillStyle = labelShadow
-    ctx.fillText(String(tileNumber), 28 * s, 35 * s)
+    ctx.lineWidth = 6 * s
+    ctx.strokeStyle = labelOutline
+    ctx.strokeText(String(tileNumber), 26 * s, 28 * s)
     ctx.fillStyle = labelColor
-    ctx.fillText(String(tileNumber), 26 * s, 32 * s)
+    ctx.fillText(String(tileNumber), 26 * s, 28 * s)
   }
 
-  // Center bold tag
+  // Bold readable caption tag (centered for +3/-3, bottom ribbon for illustrated icons)
   if (tag) {
-    const fontPx =
-      tag.length <= 2
-        ? Math.round(68 * s)
-        : tag.length <= 4
-          ? Math.round(50 * s)
-          : Math.round(38 * s)
+    const isNumericCoin = tileType === 'blue' || tileType === 'red'
+    const fontPx = isNumericCoin
+      ? Math.round(64 * s)
+      : tag.length <= 4
+        ? Math.round(34 * s)
+        : Math.round(28 * s)
+    const ty = isNumericCoin ? cy + 14 * s : 210 * s
     ctx.font = `900 ${fontPx}px -apple-system, BlinkMacSystemFont, Inter, sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    const cy = (tileNumber !== null ? 156 : 136) * s
-    ctx.fillStyle = labelShadow
-    ctx.fillText(tag, 130 * s, cy + 3 * s)
+    ctx.lineWidth = (isNumericCoin ? 9 : 7) * s
+    ctx.strokeStyle = labelOutline
+    ctx.strokeText(tag, cx, ty)
     ctx.fillStyle = labelColor
-    ctx.fillText(tag, 128 * s, cy)
+    ctx.fillText(tag, cx, ty)
   }
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  return tex
+}
+
+export function createCircularDiscTexture({
+  size = 256,
+  tileType = 'blue',
+  bg = '#3B82F6',
+  accent = '#DBEAFE',
+  tag = '',
+}) {
+  const baseTex = createRichTileTexture({
+    size,
+    tileNumber: null,
+    tileType,
+    bg,
+    accent,
+    tag,
+  })
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  const r = size / 2
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(r, r, r - 4, 0, Math.PI * 2)
+  ctx.clip()
+  ctx.drawImage(baseTex.image, 0, 0, size, size)
+  ctx.restore()
+  baseTex.dispose()
+
+  // Crisp white circular rim + dark comic ink outline
+  ctx.strokeStyle = '#FFFFFF'
+  ctx.lineWidth = (size / 256) * 14
+  ctx.beginPath()
+  ctx.arc(r, r, r - (size / 256) * 10, 0, Math.PI * 2)
+  ctx.stroke()
+
+  ctx.strokeStyle = '#1E293B'
+  ctx.lineWidth = (size / 256) * 6
+  ctx.beginPath()
+  ctx.arc(r, r, r - (size / 256) * 3, 0, Math.PI * 2)
+  ctx.stroke()
 
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace

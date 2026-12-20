@@ -60,8 +60,8 @@ export default function SpaceEventModal({ event, onConfirm }) {
 
     const delay =
       event.spaceType === 'event'
-        ? 1500
-        : getCpuModalDelay(event.player.difficulty)
+        ? 1850
+        : Math.max(1750, getCpuModalDelay(event.player.difficulty))
     const autoTimer = setTimeout(() => {
       onConfirm()
     }, delay)
