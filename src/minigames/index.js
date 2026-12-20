@@ -1,10 +1,16 @@
 import ChargeRace from './ChargeRace'
+import CoinHeist from './CoinHeist'
 import CoinRain from './CoinRain'
+import ColorMatch from './ColorMatch'
 import MemoryGrid from './MemoryGrid'
 import PictureRotate from './PictureRotate'
 import QuickMath from './QuickMath'
 import ReactionFlash from './ReactionFlash'
+import RelayCharge from './RelayCharge'
+import SafeVault from './SafeVault'
+import SpotlightDodge from './SpotlightDodge'
 import StopTheBar from './StopTheBar'
+import SyncMatch from './SyncMatch'
 import TargetPop from './TargetPop'
 
 export const MINIGAMES = [
@@ -87,6 +93,66 @@ export const MINIGAMES = [
     tagline:
       'Unscramble the 3×3 emblem! Tap tiles (or press 1–9) to rotate 90° clockwise until aligned.',
     component: PictureRotate,
+  },
+  {
+    id: 'colorMatch',
+    name: 'Color Match',
+    shortName: 'Colors',
+    category: 'ffa',
+    pack: 'family',
+    tagline:
+      '5-round Stroop challenge! Tap the INK colour (or 1–4) and ignore the printed word.',
+    component: ColorMatch,
+  },
+  {
+    id: 'safeVault',
+    name: 'Safe Vault',
+    shortName: 'Vault',
+    category: 'ffa',
+    pack: 'pro',
+    tagline:
+      'Crack 3 spinning lock rings! Tap or press Space as each gold notch crosses the top marker.',
+    component: SafeVault,
+  },
+  {
+    id: 'relayCharge',
+    name: 'Relay Charge',
+    shortName: 'Relay',
+    category: '2v2',
+    pack: 'action',
+    tagline:
+      '2v2 battery sprint! Partner 1 charges 0–50%, then hands off to Partner 2 for 50–100%.',
+    component: RelayCharge,
+  },
+  {
+    id: 'syncMatch',
+    name: 'Sync Match',
+    shortName: 'Pairs',
+    category: '2v2',
+    pack: 'family',
+    tagline:
+      '2v2 shared memory board! Alternate flips with your partner to claim the most pairs.',
+    component: SyncMatch,
+  },
+  {
+    id: 'spotlightDodge',
+    name: 'Spotlight Dodge',
+    shortName: 'Spotlight',
+    category: '1v3',
+    pack: 'action',
+    tagline:
+      '10s 3×3 survival! Solo sweeps the crimson spotlight to tag all 3 runners; Trio dodges until 0s.',
+    component: SpotlightDodge,
+  },
+  {
+    id: 'coinHeist',
+    name: 'Coin Heist',
+    shortName: 'Heist',
+    category: '1v3',
+    pack: 'pro',
+    tagline:
+      '10s 4-lane vault scramble! Solo snatches gold chests while the Trio slams lane shields to block.',
+    component: CoinHeist,
   },
 ]
 

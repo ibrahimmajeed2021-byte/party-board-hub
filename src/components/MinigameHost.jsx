@@ -220,16 +220,62 @@ export default function MinigameHost({
     return () => clearTimeout(t)
   }, [stage, allCpu])
 
-  const handleFinish = useCallback((rankedResults) => {
-    const awarded = rankedResults.map((entry, idx) => ({
-      ...entry,
-      rank: idx + 1,
-      coins: MINIGAME_PAYOUTS[idx + 1] ?? 1,
-    }))
-    setPodium(awarded)
-    setStage('podium')
-    coinGain()
-  }, [])
+  const activeGame = selectedGame || wheelGames[0]
+  const activeCategory = activeGame?.category || 'ffa'
+
+  const normalizedTeams = useMemo(() => {
+    if (activeCategory === '2v2') {
+      if (matchup?.teams?.good?.length && matchup?.teams?.bad?.length) {
+        return {
+          teamA: matchup.teams.good,
+          teamB: matchup.teams.bad,
+        }
+      }
+      const mid = Math.ceil(players.length / 2)
+      return {
+        teamA: players.slice(0, mid),
+        teamB: players.slice(mid),
+      }
+    }
+    if (activeCategory === '1v3') {
+      if (matchup?.teams?.good?.length && matchup?.teams?.bad?.length) {
+        const goodIsSolo = matchup.teams.good.length <= matchup.teams.bad.length
+        return {
+          solo: goodIsSolo ? matchup.teams.good[0] : matchup.teams.bad[0],
+          trio: goodIsSolo ? matchup.teams.bad : matchup.teams.good,
+        }
+      }
+      return {
+        solo: players[0],
+        trio: players.slice(1),
+      }
+    }
+    return null
+  }, [activeCategory, matchup, players])
+
+  const handleFinish = useCallback(
+    (rankedResults) => {
+      const isTeamMode = activeCategory === '2v2' || activeCategory === '1v3'
+      const awarded = rankedResults.map((entry, idx) => {
+        if (isTeamMode && typeof entry.teamWin === 'boolean') {
+          return {
+            ...entry,
+            rank: entry.teamWin ? 1 : 2,
+            coins: entry.teamWin ? 10 : 2,
+          }
+        }
+        return {
+          ...entry,
+          rank: idx + 1,
+          coins: MINIGAME_PAYOUTS[idx + 1] ?? 1,
+        }
+      })
+      setPodium(awarded)
+      setStage('podium')
+      coinGain()
+    },
+    [activeCategory],
+  )
 
   const handleContinue = useCallback(() => {
     const payoutMap = {}
@@ -246,7 +292,6 @@ export default function MinigameHost({
     return () => clearTimeout(t)
   }, [stage, allCpu, handleContinue])
 
-  const activeGame = selectedGame || wheelGames[0]
   if (!activeGame) return null
   const GameComponent = activeGame.component
 
@@ -400,17 +445,32 @@ export default function MinigameHost({
               <p className="mg-desc">{activeGame.tagline}</p>
 
               <div className="mg-payout-strip" aria-label="Coin payouts">
-                {players.map((_, idx) => {
-                  const rank = idx + 1
-                  const coins = MINIGAME_PAYOUTS[rank] ?? 1
-                  return (
-                    <div key={rank} className="mg-payout-chip">
-                      <span className="mg-payout-rank">#{rank}</span>
+                {activeCategory === '2v2' || activeCategory === '1v3' ? (
+                  <>
+                    <div className="mg-payout-chip">
+                      <span className="mg-payout-rank">WIN</span>
                       <CoinIcon size={13} />
-                      <span className="tabular">+{coins}</span>
+                      <span className="tabular">+10 ea</span>
                     </div>
-                  )
-                })}
+                    <div className="mg-payout-chip">
+                      <span className="mg-payout-rank">LOSE</span>
+                      <CoinIcon size={13} />
+                      <span className="tabular">+2 ea</span>
+                    </div>
+                  </>
+                ) : (
+                  players.map((_, idx) => {
+                    const rank = idx + 1
+                    const coins = MINIGAME_PAYOUTS[rank] ?? 1
+                    return (
+                      <div key={rank} className="mg-payout-chip">
+                        <span className="mg-payout-rank">#{rank}</span>
+                        <CoinIcon size={13} />
+                        <span className="tabular">+{coins}</span>
+                      </div>
+                    )
+                  })
+                )}
               </div>
 
               <button
@@ -424,7 +484,12 @@ export default function MinigameHost({
           )}
 
           {stage === 'playing' && (
-            <GameComponent players={players} onFinish={handleFinish} />
+            <GameComponent
+              players={players}
+              category={activeCategory}
+              teams={normalizedTeams}
+              onFinish={handleFinish}
+            />
           )}
 
           {stage === 'podium' && (
