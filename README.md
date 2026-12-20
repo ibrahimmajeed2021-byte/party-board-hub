@@ -1,16 +1,58 @@
-# React + Vite
+# Party Board Hub
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A local multiplayer tabletop party game with three modes: Party Mode, Snakes & Ladders, and Ludo Party. Supports 2–4 human or CPU players. Built with React, Vite and Three.js.
 
-Currently, two official plugins are available:
+## Run locally
+```sh
+npm ci
+npm run dev -- --host 0.0.0.0
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+For mobile testing, connect the phone to the same network as the Mac and open the Network URL printed by Vite. Use landscape orientation for the board. The browser's own security and WebGL implementation still apply.
 
-## React Compiler
+## Build and deploy
+```sh
+npm run build
+npm run preview
+```
+The `dist` directory is the static build, including the Surge SPA fallback. Use a separate preview domain to compare a branch without overwriting the main deployment.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### iPhone / iPad
+Open the deployed HTTPS game in Safari, then use Share → Add to Home Screen. The manifested standalone experience can hide Safari's address and tab bars. On browsers with the Fullscreen API, the in-game fullscreen control requests native fullscreen; otherwise it expands the game inside the available browser viewport. The operating system controls browser chrome and orientation. There is no offline service worker in this milestone.
 
-## Expanding the Oxlint configuration
+## M7.0 — mobile-first lobby
+- New responsive original key-art launcher and separate match setup flow, with direct mode selection, accessible selected states, larger touch buttons and safe-area spacing.
+- Every M6.2.2 match configuration retained: board, ruleset, turns, minigame pack, bonus stars, theme, 2–4 players, names, colours, human/CPU types and CPU difficulty.
+- Fullscreen follows the user from launcher into a game; legacy Snakes/Ludo HUD alignment improved in landscape.
+- Lazy-load all three game modes; 3D code no longer blocks the initial launcher.
+- A recoverable renderer error screen replaces the blank page on unsupported WebGL browsers.
+- Original image-generated diorama key art and derived launcher icons; the key art is illustrative, not an in-game screenshot.
+- Board rules, CPU strategy, economy, minigames and board rendering logic are unchanged.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Architecture
+- `src/App.jsx` — screen lifecycle, lazy game imports, recoverable error boundary.
+- `src/components/MainMenu.jsx`, `PartyMenu.css` — launcher, match configuration and responsive lobby styling.
+- `src/components/FullscreenButton.jsx`, `MobileBoard.css` — fullscreen and compact mobile HUD.
+- `src/modes/` — each mode's game and 3D board, including individual party board definitions.
+- `src/minigames/` — minigame components and registry.
+- `src/config/`, `src/engine/` — economy, themes, space configuration, CPU and audio.
+
+## Validation
+```sh
+npm run build
+npm run lint
+```
+
+Optional repeatable browser smoke test:
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install playwright
+python -m playwright install chromium
+# run npm run dev in a separate terminal
+PBH_URL=http://127.0.0.1:5173/ python scripts/smoke-mobile.py
+```
+To skip the graphics startup tests on a machine without a working software WebGL renderer, set `PBH_SKIP_WEBGL=1`. To use an available Chromium executable, set `PBH_CHROMIUM`. To save screenshots, set `PBH_SCREENSHOTS` to an output directory. The suite covers mobile portrait/landscape and desktop menus, configuration persistence, WebGL failure recovery, and fullscreen continuity into all three game modes. Real iOS Safari, hardware frame rate, long matches and balance still require physical playtesting.
+
+## Next milestone
+M7.1: upgrade the in-game board art, lighting, environmental detail and camera composition using original assets while preserving existing gameplay. Prioritise 852×393-class landscape screens and test real iPhones/iPads before claiming console-quality polish.

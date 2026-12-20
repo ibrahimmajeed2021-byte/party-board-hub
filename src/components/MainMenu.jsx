@@ -1,16 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import FullscreenButton from './FullscreenButton'
+import './PartyMenu.css'
 import {
   BOARD_THEME_LIST,
   loadSavedTheme,
   saveTheme,
 } from '../config/themes'
 import { CPU_DIFFICULTIES } from '../engine/cpuAI'
-import { DiceIcon, LadderIcon, SnakeIcon, StarIcon, TargetIcon } from './Icons'
+import { BoostIcon, CoinIcon, DiceIcon, LadderIcon, StarIcon, SwapIcon, TargetIcon } from './Icons'
 
 const PARTY_BOARDS = [
-  { id: 'skylineSpire', name: 'Skyline Spire', playable: true },
-  { id: 'tidepoolAtoll', name: 'Tidepool Atoll', playable: true },
-  { id: 'gildedExpress', name: 'Gilded Express', playable: true },
+  { id: 'skylineSpire', name: 'Skyline Spire', detail: 'Express lifts & power surges', icon: BoostIcon, tint: '#81c8ff' },
+  { id: 'tidepoolAtoll', name: 'Tidepool Atoll', detail: 'Changing tides & shortcuts', icon: SwapIcon, tint: '#72e7c6' },
+  { id: 'gildedExpress', name: 'Gilded Express', detail: 'A moving three-car sky train', icon: CoinIcon, tint: '#ffd17c' },
 ]
 
 const PARTY_TURN_OPTIONS = [10, 12, 15, 20, 25, 30, 50, 100]
@@ -39,12 +41,24 @@ const DEFAULT_PLAYERS = [
 ]
 
 export default function MainMenu({
+  initialMode = 'party',
   initialPlayers,
   initialTheme,
   initialPartyOptions,
   onStartGame,
 }) {
-  const [selectedMode, setSelectedMode] = useState('party')
+  const [selectedMode, setSelectedMode] = useState(initialMode)
+  const [step, setStep] = useState(initialPlayers ? 'setup' : 'choose')
+  const pageRef = useRef(null)
+  const headingRef = useRef(null)
+  const changedStepRef = useRef(false)
+
+  useEffect(() => {
+    if (changedStepRef.current) {
+      pageRef.current?.scrollTo({ top: 0 })
+      headingRef.current?.focus({ preventScroll: true })
+    }
+  }, [step])
   const [selectedTheme, setSelectedTheme] = useState(
     () => initialTheme || loadSavedTheme(),
   )
@@ -146,341 +160,178 @@ export default function MainMenu({
     })
   }
 
+  const mode = GAME_MODES.find((m) => m.id === selectedMode) || GAME_MODES[0]
+  const selectedBoard = PARTY_BOARDS.find((b) => b.id === partyBoard) || PARTY_BOARDS[0]
+
+  function goToStep(next) {
+    changedStepRef.current = true
+    setStep(next)
+  }
+
   return (
-    <div className="menu-page">
-      <header className="menu-hero">
-        <div className="hero-pill">
-          <DiceIcon size={14} />
-          <span>Party Board Hub</span>
-        </div>
-        <h1 className="hero-title">Tabletop Party, Anywhere.</h1>
-        <p className="hero-subtitle">
-          Select a board, configure 2–4 humans or CPUs, and battle through items and round minigames.
-        </p>
-      </header>
-
-      <main className="menu-grid">
-        <section className="panel" aria-labelledby="mode-heading">
-          <div className="panel-header">
-            <h2 id="mode-heading">Game Mode</h2>
+    <div className="pbh-menu" ref={pageRef}>
+      <div className="pbh-menu-inner">
+        <header className="pbh-topbar">
+          <div className="pbh-brand">
+            <span className="pbh-brand-mark"><DiceIcon size={26} /></span>
+            <span>Party <strong>Board Hub</strong></span>
           </div>
+          <FullscreenButton className="pbh-fullscreen" lockOrientation={false} />
+        </header>
 
-          <div className="mode-cards mode-cards--three">
-            <button
-              type="button"
-              className={`mode-card mode-card--party ${selectedMode === 'party' ? 'mode-card--selected' : ''}`}
-              onClick={() => setSelectedMode('party')}
-            >
-              <div className="mode-card-top">
-                <span className="mode-icon-pair">
-                  <StarIcon size={18} />
-                </span>
-                <span className="status-badge status-badge--live">Playable</span>
-              </div>
-              <div className="mode-card-body">
-                <h3 className="mode-title">Party Mode</h3>
-                <p className="mode-desc">
-                  Classic Star-hunting on multi-tier 3D boards with junctions,
-                  team minigame roulette, and Bonus Stars.
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              className={`mode-card mode-card--snakes ${selectedMode === 'snakes' ? 'mode-card--selected' : ''}`}
-              onClick={() => setSelectedMode('snakes')}
-            >
-              <div className="mode-card-top">
-                <span className="mode-icon-pair">
-                  <SnakeIcon size={18} />
-                  <LadderIcon size={18} />
-                </span>
-                <span className="status-badge status-badge--live">Playable</span>
-              </div>
-              <div className="mode-card-body">
-                <h3 className="mode-title">Snakes &amp; Ladders</h3>
-                <p className="mode-desc">
-                  64-tile board with Item Shops, tactical items, special spaces,
-                  and end-of-round minigames.
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              className={`mode-card mode-card--ludo ${selectedMode === 'ludo' ? 'mode-card--selected' : ''}`}
-              onClick={() => setSelectedMode('ludo')}
-            >
-              <div className="mode-card-top">
-                <span className="mode-icon-pair">
-                  <TargetIcon size={18} />
-                </span>
-                <span className="status-badge status-badge--live">
-                  Playable
-                </span>
-              </div>
-              <div className="mode-card-body">
-                <h3 className="mode-title">Ludo Party</h3>
-                <p className="mode-desc">
-                  3D 4-token race with Lucky Sixes, Jinx Tokens, safe stars,
-                  captures, shops, and round minigames.
-                </p>
-              </div>
-            </button>
-          </div>
-
-          {selectedMode === 'party' && (
-            <div className="party-setup-box">
-              <div className="party-setup-group">
-                <div className="theme-picker-label">Ruleset</div>
-                <div className="party-pill-row" role="group" aria-label="Party ruleset">
-                  <button
-                    type="button"
-                    className={`party-opt-pill ${partyRuleset === 'party' ? 'is-selected' : ''}`}
-                    onClick={() => handleSelectRuleset('party')}
-                  >
-                    Party Rules
-                  </button>
-                  <button
-                    type="button"
-                    className={`party-opt-pill party-opt-pill--pro ${partyRuleset === 'pro' ? 'is-selected' : ''}`}
-                    onClick={() => handleSelectRuleset('pro')}
-                  >
-                    Pro Rules
-                  </button>
+        {step === 'choose' ? (
+          <main className="pbh-choose">
+            <section className="pbh-keyart" aria-label="Party Board Hub illustrated world">
+              <img className="pbh-keyart-image" src={import.meta.env.BASE_URL + 'party-world.webp'} alt="" fetchPriority="high" />
+              <div className="pbh-hero-shade" />
+              <div className="pbh-hero-content">
+                <div className="pbh-hero-heading">
+                  <h1 ref={headingRef} tabIndex={-1}>Your next<br /><span>party awaits.</span></h1>
+                  <p>Roll the dice, outsmart your rivals and turn the tables.</p>
                 </div>
-                {partyRuleset === 'pro' && (
-                  <p className="pro-rules-note">
-                    Skill-first rules: starting item pick, fixed space outcomes, 3-game voting &amp; Star Duels.
-                  </p>
+                <button className="pbh-cta" onClick={() => goToStep('setup')}>
+                  <span>Set up match</span><span className="pbh-arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
+              <div className="pbh-art-caption"><span className="pbh-live-dot" /> Local play · 2–4 players</div>
+            </section>
+
+            <section className="pbh-mode-section" aria-labelledby="pbh-mode-title">
+              <h2 id="pbh-mode-title">Choose your game</h2>
+              <div className="pbh-mode-grid" role="group" aria-label="Game mode">
+                {GAME_MODES.map(({ id, name, detail, icon: Icon, tint }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={'pbh-mode-card' + (selectedMode === id ? ' is-chosen' : '')}
+                    style={{ '--mode-tint': tint }}
+                    aria-current={selectedMode === id ? 'true' : undefined}
+                    onClick={() => { setSelectedMode(id); goToStep('setup') }}
+                  >
+                    <span className="pbh-mode-icon"><Icon size={34} /></span>
+                    <span className="pbh-mode-copy"><strong>{name}</strong><span>{detail}</span></span>
+                    <span className="pbh-selection" aria-hidden="true">{selectedMode === id ? '✓' : '›'}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          </main>
+        ) : (
+          <main className="pbh-setup">
+            <div className="pbh-setup-heading">
+              <button className="pbh-back" type="button" onClick={() => goToStep('choose')}><span aria-hidden="true">←</span> Games</button>
+              <div>
+                <h1 tabIndex={-1} ref={headingRef}>{mode.name}</h1>
+                <p>Set up your match</p>
+              </div>
+            </div>
+            <div className="pbh-setup-grid">
+              <section className="pbh-panel" aria-labelledby="pbh-match-title">
+                <h2 id="pbh-match-title">Match settings</h2>
+                {selectedMode === 'party' && (
+                  <>
+                    <div className="pbh-setting">
+                      <span className="pbh-label">Board</span>
+                      <div className="pbh-boards" role="group" aria-label="Party board">
+                        {PARTY_BOARDS.map(({ id, name, detail, icon: Icon, tint }) => (
+                          <button key={id} type="button" className={'pbh-board-option' + (partyBoard === id ? ' is-chosen' : '')}
+                            style={{ '--mode-tint': tint }} aria-pressed={partyBoard === id} onClick={() => setPartyBoard(id)}>
+                            <span className="pbh-board-icon"><Icon size={25} /></span>
+                            <span><strong>{name}</strong><small>{detail}</small></span>
+                            <span className="pbh-board-check" aria-hidden="true">{partyBoard === id ? '✓' : ''}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="pbh-setting">
+                      <span className="pbh-label">Ruleset</span>
+                      <ChoiceGroup label="Party ruleset" selected={partyRuleset} onSelect={handleSelectRuleset} options={[{ id: 'party', label: 'Party Rules' }, { id: 'pro', label: 'Pro Rules' }]} />
+                      {partyRuleset === 'pro' && <p className="pbh-note">Starting item pick, fixed space outcomes, minigame voting and Star Duels.</p>}
+                    </div>
+                    <div className="pbh-setting">
+                      <span className="pbh-label">Turns</span>
+                      <ChoiceGroup label="Turn count" selected={partyTurns} onSelect={setPartyTurns} options={PARTY_TURN_OPTIONS.map(t => ({ id: t, label: t }))} />
+                    </div>
+                    <div className="pbh-setting">
+                      <span className="pbh-label">Minigame pack</span>
+                      <ChoiceGroup label="Minigame pack" selected={partyPack} onSelect={setPartyPack} options={PARTY_PACK_OPTIONS} />
+                    </div>
+                    <div className="pbh-setting">
+                      <span className="pbh-label">Bonus stars</span>
+                      {partyRuleset === 'pro' ? <p className="pbh-note">1 revealed bonus star (Pro Rules)</p> :
+                        <ChoiceGroup label="Bonus stars" selected={partyBonusStars} onSelect={setPartyBonusStars} options={[{ id: true, label: 'On' }, { id: false, label: 'Off' }]} />}
+                    </div>
+                  </>
                 )}
-              </div>
-
-              <div className="party-setup-group">
-                <div className="theme-picker-label">Board</div>
-                <div className="party-pill-row" role="group" aria-label="Party board">
-                  {PARTY_BOARDS.map((b) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      disabled={!b.playable}
-                      className={`party-opt-pill ${partyBoard === b.id ? 'is-selected' : ''} ${!b.playable ? 'is-locked' : ''}`}
-                      onClick={() => b.playable && setPartyBoard(b.id)}
-                    >
-                      <span>{b.name}</span>
-                      {b.badge && <em className="party-lock-tag">{b.badge}</em>}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="party-setup-group">
-                <div className="theme-picker-label">Turns</div>
-                <div className="party-pill-row" role="group" aria-label="Turn count">
-                  {PARTY_TURN_OPTIONS.map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      className={`party-opt-pill party-opt-pill--sm tabular ${partyTurns === t ? 'is-selected' : ''}`}
-                      onClick={() => setPartyTurns(t)}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="party-setup-inline">
-                <div className="party-setup-group">
-                  <div className="theme-picker-label">Minigame Pack</div>
-                  <div className="party-pill-row" role="group" aria-label="Minigame pack">
-                    {PARTY_PACK_OPTIONS.map((pk) => (
-                      <button
-                        key={pk.id}
-                        type="button"
-                        className={`party-opt-pill party-opt-pill--sm ${partyPack === pk.id ? 'is-selected' : ''}`}
-                        onClick={() => setPartyPack(pk.id)}
-                      >
-                        {pk.label}
+                <div className="pbh-setting">
+                  <span className="pbh-label">Board environment</span>
+                  <div className="pbh-themes" role="group" aria-label="Board theme">
+                    {BOARD_THEME_LIST.map(theme => (
+                      <button className={'pbh-theme' + (selectedTheme === theme.id ? ' is-chosen' : '')} aria-pressed={selectedTheme === theme.id}
+                        key={theme.id} type="button" onClick={() => handleSelectTheme(theme.id)}>
+                        <span className="pbh-theme-swatch" style={{ background: `linear-gradient(140deg, ${theme.swatch[0]}, ${theme.swatch[1]})` }} />
+                        <span><strong>{theme.name}</strong><small>{theme.tagline}</small></span>
+                        <span className="pbh-board-check" aria-hidden="true">{selectedTheme === theme.id ? '✓' : ''}</span>
                       </button>
                     ))}
                   </div>
                 </div>
+              </section>
 
-                <div className="party-setup-group">
-                  <div className="theme-picker-label">Bonus Stars</div>
-                  {partyRuleset === 'pro' ? (
-                    <div className="party-pill-row">
-                      <span className="party-opt-pill party-opt-pill--sm is-selected">
-                        1 Revealed
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="party-pill-row" role="group" aria-label="Bonus stars">
-                      <button
-                        type="button"
-                        className={`party-opt-pill party-opt-pill--sm ${partyBonusStars ? 'is-selected' : ''}`}
-                        onClick={() => setPartyBonusStars(true)}
-                      >
-                        On
-                      </button>
-                      <button
-                        type="button"
-                        className={`party-opt-pill party-opt-pill--sm ${!partyBonusStars ? 'is-selected' : ''}`}
-                        onClick={() => setPartyBonusStars(false)}
-                      >
-                        Off
-                      </button>
-                    </div>
-                  )}
+              <section className="pbh-panel pbh-player-panel" aria-labelledby="pbh-players-title">
+                <div className="pbh-panel-heading">
+                  <h2 id="pbh-players-title">Players</h2>
+                  <ChoiceGroup label="Player count" selected={playerCount} onSelect={setPlayerCount} options={[2,3,4].map(n => ({id:n,label:`${n}P`}))} />
                 </div>
-              </div>
-            </div>
-          )}
-
-          <div className="theme-picker-block">
-            <div className="theme-picker-label">3D Board Environment</div>
-            <div className="theme-pills" role="group" aria-label="Board theme">
-              {BOARD_THEME_LIST.map((theme) => (
-                <button
-                  key={theme.id}
-                  type="button"
-                  className={`theme-pill ${selectedTheme === theme.id ? 'is-selected' : ''}`}
-                  onClick={() => handleSelectTheme(theme.id)}
-                >
-                  <span
-                    className="theme-swatch"
-                    style={{
-                      background: `linear-gradient(135deg, ${theme.swatch[0]} 50%, ${theme.swatch[1]} 50%)`,
-                    }}
-                  />
-                  <span className="theme-pill-text">
-                    <strong>{theme.name}</strong>
-                    <span>{theme.tagline}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="panel" aria-labelledby="players-heading">
-          <div className="panel-header panel-header--row">
-            <h2 id="players-heading">Players</h2>
-            <div className="segmented" role="group" aria-label="Player count">
-              {[2, 3, 4].map((count) => (
-                <button
-                  key={count}
-                  type="button"
-                  className={`segmented-btn ${playerCount === count ? 'is-active' : ''}`}
-                  onClick={() => setPlayerCount(count)}
-                >
-                  {count}P
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="player-setup-list">
-            {activePlayers.map((player, index) => (
-              <div key={player.id} className="player-setup-row">
-                <div className="player-setup-main">
-                  <span
-                    className="player-token-preview"
-                    style={{ backgroundColor: player.color }}
-                    aria-hidden="true"
-                  >
-                    {index + 1}
-                  </span>
-
-                  <input
-                    type="text"
-                    className="player-name-input"
-                    value={player.name}
-                    maxLength={16}
-                    aria-label={`Player ${index + 1} name`}
-                    onChange={(e) =>
-                      updatePlayer(index, { name: e.target.value })
-                    }
-                  />
-
-                  <div className="segmented segmented--sm">
-                    <button
-                      type="button"
-                      className={`segmented-btn ${player.type === 'human' ? 'is-active' : ''}`}
-                      onClick={() => handleTypeChange(index, 'human')}
-                    >
-                      Human
-                    </button>
-                    <button
-                      type="button"
-                      className={`segmented-btn ${player.type === 'cpu' ? 'is-active' : ''}`}
-                      onClick={() => handleTypeChange(index, 'cpu')}
-                    >
-                      CPU
-                    </button>
-                  </div>
-                </div>
-
-                <div className="player-setup-sub">
-                  <div className="color-swatches" role="group" aria-label="Token colour">
-                    {PLAYER_COLORS.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        title={c.name}
-                        aria-label={`${c.name} token`}
-                        className={`color-swatch ${player.color === c.hex ? 'is-selected' : ''}`}
-                        style={{ backgroundColor: c.hex }}
-                        onClick={() => updatePlayer(index, { color: c.hex })}
-                      />
-                    ))}
-                  </div>
-
-                  {player.type === 'cpu' && (
-                    <div
-                      className="segmented segmented--xs"
-                      role="group"
-                      aria-label="CPU difficulty"
-                    >
-                      {Object.values(CPU_DIFFICULTIES).map((diff) => (
-                        <button
-                          key={diff.id}
-                          type="button"
-                          className={`segmented-btn ${player.difficulty === diff.id ? 'is-active' : ''}`}
-                          onClick={() =>
-                            updatePlayer(index, { difficulty: diff.id })
-                          }
-                        >
-                          {diff.label}
-                        </button>
-                      ))}
+                <div className="pbh-player-list">
+                  {activePlayers.map((player, index) => (
+                    <div key={player.id} className="pbh-player" style={{ '--player-color': player.color }}>
+                      <div className="pbh-player-main">
+                        <span className="pbh-avatar" aria-hidden="true"><span>{index + 1}</span></span>
+                        <input type="text" value={player.name} maxLength={16} aria-label={`Player ${index + 1} name`} onChange={e => updatePlayer(index, { name: e.target.value })}/>
+                      </div>
+                      <ChoiceGroup label={`Player ${index + 1} type`} selected={player.type} onSelect={type => handleTypeChange(index,type)} options={[{id:'human',label:'Human'},{id:'cpu',label:'CPU'}]} />
+                      <div className="pbh-colors" role="group" aria-label={`Player ${index + 1} token colour`}>
+                        {PLAYER_COLORS.map(c => (
+                          <button key={c.id} type="button" aria-label={`${c.name} token`} title={c.name} aria-pressed={player.color === c.hex}
+                            onClick={() => updatePlayer(index,{color:c.hex})} className="pbh-color">
+                            <span style={{background:c.hex}}>{player.color === c.hex ? '✓' : ''}</span>
+                          </button>
+                        ))}
+                      </div>
+                      {player.type === 'cpu' && (
+                        <ChoiceGroup label={`Player ${index + 1} CPU difficulty`} selected={player.difficulty} onSelect={difficulty => updatePlayer(index,{difficulty})} options={Object.values(CPU_DIFFICULTIES).map(d => ({id:d.id,label:d.label}))} />
+                      )}
                     </div>
-                  )}
+                  ))}
                 </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      </main>
+              </section>
+            </div>
+            <footer className="pbh-start-bar">
+              <div><strong>{selectedMode === 'party' ? selectedBoard.name : mode.name}</strong><span>{playerCount} players{selectedMode === 'party' ? ` · ${partyTurns} turns · ${partyRuleset === 'pro' ? 'Pro' : 'Party'} rules` : ''}</span></div>
+              <button type="button" className="pbh-cta" onClick={handleStart}><DiceIcon size={22} /> Start match <span className="pbh-arrow" aria-hidden="true">→</span></button>
+            </footer>
+          </main>
+        )}
+      </div>
+    </div>
+  )
+}
 
-      <footer className="menu-footer">
-        <button
-          type="button"
-          className="btn btn-primary btn-lg"
-          onClick={handleStart}
-        >
-          <DiceIcon size={18} />
-          <span>
-            {selectedMode === 'party'
-              ? `Start ${partyRuleset === 'pro' ? 'Pro' : 'Party'} Mode (${partyTurns} Turns)`
-              : selectedMode === 'ludo'
-                ? 'Start Ludo Party'
-                : 'Start Snakes & Ladders'}
-          </span>
+const GAME_MODES = [
+  { id: 'party', name: 'Party Mode', detail: 'Collect stars. Outsmart your rivals.', icon: StarIcon, tint: '#ffcb73' },
+  { id: 'snakes', name: 'Snakes & Ladders', detail: 'Climb fast, dodge the slides.', icon: LadderIcon, tint: '#74e4b8' },
+  { id: 'ludo', name: 'Ludo Party', detail: 'Race your team of four tokens home.', icon: TargetIcon, tint: '#b5a4ff' },
+]
+
+function ChoiceGroup({ label, selected, onSelect, options }) {
+  return (
+    <div className="pbh-options" role="group" aria-label={label}>
+      {options.map(option => (
+        <button key={String(option.id)} type="button" aria-pressed={selected === option.id} onClick={() => onSelect(option.id)}>
+          {option.label}
         </button>
-      </footer>
+      ))}
     </div>
   )
 }

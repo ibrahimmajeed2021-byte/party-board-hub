@@ -18,14 +18,14 @@ function applyBoardFullscreenClass(active) {
   }
 }
 
-export default function FullscreenButton({ className = '' }) {
+export default function FullscreenButton({ className = '', lockOrientation = true }) {
   const [isBoardFullscreen, setIsBoardFullscreen] = useState(
     () =>
       getIsNativeFullscreen() ||
       (typeof document !== 'undefined' &&
         document.documentElement.classList.contains('board-fullscreen')),
   )
-  const usedNativeRef = useRef(false)
+  const usedNativeRef = useRef(getIsNativeFullscreen())
 
   const exitBoardFullscreen = useCallback(async () => {
     applyBoardFullscreenClass(false)
@@ -83,13 +83,7 @@ export default function FullscreenButton({ className = '' }) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [exitBoardFullscreen, isBoardFullscreen])
 
-  // Clean up .board-fullscreen if leaving the game screen back to MainMenu
-  useEffect(() => {
-    return () => {
-      applyBoardFullscreenClass(false)
-    }
-  }, [])
-
+  // Preserve fullscreen when navigating between the lobby and the board.
   async function handleToggle() {
     if (isBoardFullscreen) {
       await exitBoardFullscreen()
@@ -114,7 +108,7 @@ export default function FullscreenButton({ className = '' }) {
     }
 
     try {
-      await window.screen?.orientation?.lock?.('landscape')
+      if (lockOrientation) await window.screen?.orientation?.lock?.('landscape')
     } catch {
       // Ignore unsupported orientation lock
     }
@@ -125,6 +119,7 @@ export default function FullscreenButton({ className = '' }) {
       type="button"
       className={`btn btn-ghost btn-sm icon-only-btn ${className}`.trim()}
       onClick={handleToggle}
+      aria-pressed={isBoardFullscreen}
       aria-label={isBoardFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
       title={isBoardFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen Board'}
     >
