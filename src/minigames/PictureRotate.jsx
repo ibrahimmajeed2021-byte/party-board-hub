@@ -5,6 +5,8 @@ const ARTWORKS = [
   { id: 'crown', name: 'Golden Crown' },
   { id: 'rocket', name: 'Star Rocket' },
   { id: 'crest', name: 'Star Crest' },
+  { id: 'compass', name: 'Compass Rose' },
+  { id: 'trophy', name: 'Trophy Cup' },
 ]
 
 const MAX_TIME_MS = 22000
@@ -65,6 +67,35 @@ function ArtworkSlice({ artworkId, row, col }) {
           <circle cx="150" cy="148" r="46" fill="#191C24" stroke="#3ECF8E" strokeWidth="8" />
           <polygon points="150,114 162,148 150,182 138,148" fill="#3ECF8E" />
           <polygon points="116,148 150,136 184,148 150,160" fill="#4BA3E3" />
+        </g>
+      )}
+
+      {artworkId === 'compass' && (
+        <g>
+          <circle cx="150" cy="150" r="108" fill="none" stroke="#4BA3E3" strokeWidth="10" />
+          <circle cx="150" cy="150" r="76" fill="#191C24" stroke="#F5B82E" strokeWidth="6" />
+          <polygon points="150,32 174,150 150,126 126,150" fill="#F26457" />
+          <polygon points="150,268 174,150 150,174 126,150" fill="#E2E8F0" />
+          <polygon points="32,150 150,126 126,150 150,174" fill="#3ECF8E" />
+          <polygon points="268,150 150,126 174,150 150,174" fill="#F5B82E" />
+          <circle cx="150" cy="150" r="18" fill="#F5B82E" stroke="#111318" strokeWidth="5" />
+        </g>
+      )}
+
+      {artworkId === 'trophy' && (
+        <g>
+          <path
+            d="M84 54 H216 V126 C216 168 186 196 150 196 C114 196 84 168 84 126 Z"
+            fill="#F5B82E"
+            stroke="#FFF2B2"
+            strokeWidth="7"
+            strokeLinejoin="round"
+          />
+          <path d="M84 78 H48 C48 122 66 142 88 142" fill="none" stroke="#D99B16" strokeWidth="12" strokeLinecap="round" />
+          <path d="M216 78 H252 C252 122 234 142 212 142" fill="none" stroke="#D99B16" strokeWidth="12" strokeLinecap="round" />
+          <rect x="134" y="196" width="32" height="40" fill="#D99B16" />
+          <rect x="92" y="232" width="116" height="26" rx="8" fill="#4BA3E3" stroke="#BAE6FD" strokeWidth="5" />
+          <polygon points="150,86 160,114 188,114 166,130 174,156 150,140 126,156 134,130 112,114 140,114" fill="#191C24" />
         </g>
       )}
     </svg>

@@ -96,9 +96,11 @@ export default function CoinRain({ players, onFinish }) {
     const tick = setInterval(() => {
       const rem = Math.max(0, DURATION_MS - (performance.now() - start))
       setTimeLeftMs(rem)
+      const isSurge = rem <= 3000
+      const fallStep = isSurge ? 6.1 : 4.4
       setDrops((prev) =>
         prev
-          .map((d) => ({ ...d, y: d.y + 4.4 }))
+          .map((d) => ({ ...d, y: d.y + fallStep }))
           .filter((d) => d.y <= 102),
       )
 
@@ -124,11 +126,12 @@ export default function CoinRain({ players, onFinish }) {
 
     const spawner = setInterval(() => {
       const lane = Math.floor(Math.random() * 4)
-      const kind = Math.random() < 0.25 ? 'bomb' : 'coin'
+      const roll = Math.random()
+      const kind = roll < 0.24 ? 'bomb' : roll < 0.42 ? 'starCoin' : 'coin'
       const id = dropIdRef.current
       dropIdRef.current += 1
       setDrops((prev) => [...prev, { id, lane, y: 0, kind }])
-    }, 430)
+    }, 400)
 
     // Live CPU catches during the first human's run
     const cpuTimers =
@@ -164,6 +167,10 @@ export default function CoinRain({ players, onFinish }) {
           coinGain()
           setScore((s) => s + 1)
           spawnPop(laneIdx, '+1', 'good')
+        } else if (hit.kind === 'starCoin') {
+          coinGain()
+          setScore((s) => s + 2)
+          spawnPop(laneIdx, '+2 ★', 'good')
         } else {
           coinLose()
           setScore((s) => Math.max(0, s - 1))
@@ -215,6 +222,10 @@ export default function CoinRain({ players, onFinish }) {
         </span>
       </div>
 
+      {phase === 'running' && timeLeftMs <= 3000 && (
+        <span className="surge-banner">FINAL 3s SURGE!</span>
+      )}
+
       {phase === 'ready' ? (
         <button
           type="button"
@@ -253,6 +264,10 @@ export default function CoinRain({ players, onFinish }) {
                     >
                       {d.kind === 'coin' ? (
                         <span className="coin-disc-3d" aria-hidden="true" />
+                      ) : d.kind === 'starCoin' ? (
+                        <span className="coin-disc-3d coin-disc-3d--star" aria-hidden="true">
+                          ★
+                        </span>
                       ) : (
                         <span className="bomb-orb-3d" aria-hidden="true">
                           ×

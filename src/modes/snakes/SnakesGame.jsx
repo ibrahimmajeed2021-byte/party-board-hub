@@ -957,7 +957,11 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
           : diceMode === 'doubleDice'
             ? 2
             : 1
-      const maxDie = actor.cursed ? 3 : 6
+      const isDiceItem =
+        diceMode === 'doubleDice' ||
+        diceMode === 'tripleDice' ||
+        Boolean(exactRoll)
+      const maxDie = actor.cursed && !isDiceItem ? 3 : 6
 
       setPhase('rolling')
       setRollSumPop(null)
@@ -966,7 +970,7 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
         player: actor,
         diceCount,
         maxDie,
-        cursed: Boolean(actor.cursed && !exactRoll),
+        cursed: Boolean(actor.cursed && !isDiceItem),
         exactRoll,
       })
 
@@ -1257,7 +1261,7 @@ export default function SnakesGame({ playerConfigs, onBackToMenu }) {
         const item = SHOP_ITEMS[itemId]
         consumePlayerItem(turnIdx, itemId)
         setActiveDiceMode(itemId)
-        setDiceDisplay(itemId === 'tripleDice' ? [1, 1, 1] : [1, 1])
+        setDiceDisplay(itemId === 'tripleDice' ? ['?', '?', '?'] : ['?', '?'])
         showItemBanner({
           itemId,
           player: actor,

@@ -29,15 +29,32 @@ const FACES = [
   { num: 4, cls: 'cube-face--bottom' },
 ]
 
-function DieCube({ value, phase, cursed, spinDelayMs = 0, isQuickCustom = false }) {
+function rollFairDie(maxDie) {
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const buf = new Uint32Array(1)
+    window.crypto.getRandomValues(buf)
+    return (buf[0] % maxDie) + 1
+  }
+  return Math.floor(Math.random() * maxDie) + 1
+}
+
+function DieCube({
+  value,
+  dieState,
+  cursed,
+  isFocused,
+  isMulti,
+  isQuickCustom,
+}) {
   const target = FACE_ROTATIONS[value] || FACE_ROTATIONS[1]
-  const spins = isQuickCustom ? 360 : 1080
+  const spins = isQuickCustom ? 360 : isMulti ? 720 : 1080
+  const duration = isQuickCustom ? '0.45s' : isMulti ? '0.92s' : '1.18s'
+
   const cubeStyle =
-    phase === 'hitting' || phase === 'result'
+    dieState === 'hitting' || dieState === 'locked'
       ? {
           transform: `rotateX(${spins + target.x}deg) rotateY(${spins + target.y}deg)`,
-          transitionDelay: `${spinDelayMs}ms`,
-          transitionDuration: isQuickCustom ? '0.45s' : '1.18s',
+          transitionDuration: duration,
         }
       : undefined
 
@@ -45,8 +62,10 @@ function DieCube({ value, phase, cursed, spinDelayMs = 0, isQuickCustom = false 
     <div
       className={[
         'dice-cube-slot',
-        phase === 'hitting' ? 'is-punching' : '',
-        phase === 'result' ? 'is-landed' : '',
+        dieState === 'hitting' ? 'is-punching' : '',
+        dieState === 'locked' ? 'is-landed' : '',
+        dieState === 'pending' ? 'is-pending-die' : '',
+        isMulti && dieState === 'locked' && !isFocused ? 'is-completed-die' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -55,7 +74,11 @@ function DieCube({ value, phase, cursed, spinDelayMs = 0, isQuickCustom = false 
         <div
           className={[
             'dice-cube',
-            phase === 'waiting' ? 'dice-cube--idle' : 'dice-cube--spun',
+            dieState === 'waiting' ? 'dice-cube--idle' : '',
+            dieState === 'pending' ? 'dice-cube--pending' : '',
+            dieState === 'hitting' || dieState === 'locked'
+              ? 'dice-cube--spun'
+              : '',
             cursed ? 'dice-cube--cursed' : '',
           ]
             .filter(Boolean)
@@ -83,22 +106,40 @@ function DieCube({ value, phase, cursed, spinDelayMs = 0, isQuickCustom = false 
         </div>
       </div>
 
-      {phase === 'result' && <span className="dice-burst" aria-hidden="true" />}
+      {dieState === 'locked' && <span className="dice-burst" aria-hidden="true" />}
     </div>
   )
 }
 
 export default function DiceOverlay({ session, onComplete }) {
-  const { player, diceCount = 1, maxDie = 6, cursed = false, exactRoll = null } =
-    session || {}
+  const {
+    player,
+    diceCount = 1,
+    maxDie = 6,
+    cursed = false,
+    exactRoll = null,
+  } = session || {}
 
-  const [phase, setPhase] = useState(exactRoll ? 'hitting' : 'waiting') // waiting | hitting | result
-  const [finalDice, setFinalDice] = useState(() =>
-    exactRoll ? [exactRoll] : Array.from({ length: diceCount }, () => 1),
+  const isMulti = diceCount > 1 && !exactRoll
+
+  const [activeIdx, setActiveIdx] = useState(0)
+  const [dieStates, setDieStates] = useState(() =>
+    Array.from({ length: diceCount }, (_, idx) =>
+      exactRoll ? 'hitting' : idx === 0 ? 'waiting' : 'pending',
+    ),
   )
+  const [rolledValues, setRolledValues] = useState(() =>
+    exactRoll ? [exactRoll] : Array.from({ length: diceCount }, () => null),
+  )
+  const [allDone, setAllDone] = useState(false)
 
-  const hitTriggeredRef = useRef(Boolean(exactRoll))
+  const hittingIdxRef = useRef(-1)
+  const rolledRef = useRef(rolledValues)
   const timersRef = useRef([])
+
+  useEffect(() => {
+    rolledRef.current = rolledValues
+  }, [rolledValues])
 
   const clearTimers = useCallback(() => {
     for (const id of timersRef.current) clearTimeout(id)
@@ -109,87 +150,110 @@ export default function DiceOverlay({ session, onComplete }) {
     return () => clearTimers()
   }, [clearTimers])
 
-  const runRollSequence = useCallback(
-    (rolledValues, isQuickCustom = false) => {
-      setFinalDice(rolledValues)
-      setPhase('hitting')
+  const rollDieAt = useCallback(
+    (idx, forcedVal = null, isQuickCustom = false) => {
+      if (hittingIdxRef.current === idx) return
+      hittingIdxRef.current = idx
+
+      const val = forcedVal ?? rollFairDie(maxDie)
+      const nextValues = [...rolledRef.current]
+      nextValues[idx] = val
+      rolledRef.current = nextValues
+      setRolledValues(nextValues)
+
+      setDieStates((prev) =>
+        prev.map((st, i) => (i === idx ? 'hitting' : st)),
+      )
 
       const tickTimes = isQuickCustom
         ? [0, 90, 210]
-        : [0, 65, 140, 225, 330, 460, 620, 810, 1020]
-      tickTimes.forEach((ms, idx) => {
-        const t = setTimeout(() => diceTick(idx), ms)
+        : isMulti
+          ? [0, 65, 145, 240, 360, 515, 700]
+          : [0, 65, 140, 225, 330, 460, 620, 810, 1020]
+
+      tickTimes.forEach((ms, step) => {
+        const t = setTimeout(() => diceTick(step), ms)
         timersRef.current.push(t)
       })
 
-      const landBaseMs = isQuickCustom ? 440 : 1180
-      rolledValues.forEach((_, idx) => {
-        const t = setTimeout(() => diceLand(), landBaseMs + idx * 150)
-        timersRef.current.push(t)
-      })
+      const landMs = isQuickCustom ? 440 : isMulti ? 920 : 1180
+      const landTimer = setTimeout(() => {
+        diceLand()
+        setDieStates((prev) =>
+          prev.map((st, i) => (i === idx ? 'locked' : st)),
+        )
 
-      const totalLandMs = landBaseMs + (rolledValues.length - 1) * 150
-      const resultTimer = setTimeout(() => {
-        setPhase('result')
-      }, totalLandMs)
-      timersRef.current.push(resultTimer)
-
-      const dismissTimer = setTimeout(
-        () => {
-          onComplete(rolledValues)
-        },
-        totalLandMs + (isQuickCustom ? 950 : 1600),
-      )
-      timersRef.current.push(dismissTimer)
+        if (idx + 1 < diceCount) {
+          // Slide focus to next die after a brief beat
+          const nextTimer = setTimeout(() => {
+            setActiveIdx(idx + 1)
+            setDieStates((prev) =>
+              prev.map((st, i) => (i === idx + 1 ? 'waiting' : st)),
+            )
+          }, 320)
+          timersRef.current.push(nextTimer)
+        } else {
+          setAllDone(true)
+          const holdMs = isQuickCustom ? 950 : isMulti ? 1400 : 1600
+          const dismissTimer = setTimeout(() => {
+            onComplete(nextValues)
+          }, holdMs)
+          timersRef.current.push(dismissTimer)
+        }
+      }, landMs)
+      timersRef.current.push(landTimer)
     },
-    [onComplete],
+    [maxDie, isMulti, diceCount, onComplete],
   )
 
-  const handleHit = useCallback(() => {
-    if (hitTriggeredRef.current) return
-    hitTriggeredRef.current = true
-    const rolled = Array.from(
-      { length: diceCount },
-      () => Math.floor(Math.random() * maxDie) + 1,
-    )
-    runRollSequence(rolled, false)
-  }, [diceCount, maxDie, runRollSequence])
+  const handleHitCurrent = useCallback(() => {
+    if (allDone) return
+    if (dieStates[activeIdx] !== 'waiting') return
+    rollDieAt(activeIdx, null, false)
+  }, [allDone, dieStates, activeIdx, rollDieAt])
 
   // Custom Dice immediate quick reveal
   useEffect(() => {
     if (!exactRoll) return undefined
     const t = setTimeout(() => {
-      runRollSequence([exactRoll], true)
+      rollDieAt(0, exactRoll, true)
     }, 30)
     timersRef.current.push(t)
     return undefined
-  }, [exactRoll, runRollSequence])
+  }, [exactRoll, rollDieAt])
 
-  // CPU auto-hit after ~0.58s beat
+  // CPU auto-hit each die sequentially
   useEffect(() => {
-    if (!player || player.type !== 'cpu' || exactRoll) return undefined
-    const t = setTimeout(() => handleHit(), 580)
+    if (!player || player.type !== 'cpu' || exactRoll || allDone) return undefined
+    if (dieStates[activeIdx] !== 'waiting') return undefined
+    const delay = activeIdx === 0 ? 540 : 440
+    const t = setTimeout(() => handleHitCurrent(), delay)
     timersRef.current.push(t)
     return undefined
-  }, [player, exactRoll, handleHit])
+  }, [player, exactRoll, allDone, dieStates, activeIdx, handleHitCurrent])
 
-  // Spacebar support for Human
+  // Spacebar support for Human on each sequential die
   useEffect(() => {
-    if (!player || player.type === 'cpu' || exactRoll) return undefined
+    if (!player || player.type === 'cpu' || exactRoll || allDone) return undefined
+    if (dieStates[activeIdx] !== 'waiting') return undefined
     function onKeyDown(e) {
       if (e.code === 'Space' && !e.repeat) {
         e.preventDefault()
-        handleHit()
+        handleHitCurrent()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [player, exactRoll, handleHit])
+  }, [player, exactRoll, allDone, dieStates, activeIdx, handleHitCurrent])
 
   if (!session) return null
 
-  const sum = finalDice.reduce((acc, n) => acc + n, 0)
-  const isHumanWaiting = phase === 'waiting' && player.type === 'human'
+  const lockedValues = rolledValues.filter(
+    (v, i) => dieStates[i] === 'locked' && v !== null,
+  )
+  const runningSum = lockedValues.reduce((acc, n) => acc + n, 0)
+  const isHumanWaiting =
+    !allDone && dieStates[activeIdx] === 'waiting' && player.type === 'human'
 
   return (
     <div
@@ -200,7 +264,7 @@ export default function DiceOverlay({ session, onComplete }) {
       onPointerDown={(e) => {
         if (isHumanWaiting) {
           e.preventDefault()
-          handleHit()
+          handleHitCurrent()
         }
       }}
     >
@@ -217,37 +281,54 @@ export default function DiceOverlay({ session, onComplete }) {
             </span>
           )}
           {exactRoll && <span className="round-pill">Custom Dice</span>}
+          {isMulti && (
+            <span className="round-pill tabular">
+              Die {Math.min(activeIdx + 1, diceCount)}/{diceCount}
+            </span>
+          )}
         </div>
 
-        <div className={`dice-overlay-stage dice-overlay-stage--${finalDice.length}`}>
-          {finalDice.map((val, idx) => (
+        {/* Running subtotal pill during Double/Triple Dice */}
+        {isMulti && lockedValues.length > 0 && !allDone && (
+          <div className="dice-subtotal-pill tabular">
+            {lockedValues.length === 1
+              ? `Die 1: ${lockedValues[0]}`
+              : `${lockedValues.join(' + ')} = ${runningSum}`}
+          </div>
+        )}
+
+        <div className={`dice-overlay-stage dice-overlay-stage--${diceCount}`}>
+          {rolledValues.map((val, idx) => (
             <DieCube
               key={idx}
               value={val}
-              phase={phase}
+              dieState={dieStates[idx]}
               cursed={cursed}
-              spinDelayMs={idx * 150}
+              isFocused={idx === activeIdx && !allDone}
+              isMulti={isMulti}
               isQuickCustom={Boolean(exactRoll)}
             />
           ))}
         </div>
 
         <div className="dice-overlay-footer">
-          {phase === 'waiting' && (
+          {!allDone && dieStates[activeIdx] === 'waiting' && (
             <p className="dice-prompt">
               {player.type === 'cpu'
-                ? `${player.name} is hitting the block...`
-                : 'Tap anywhere or press SPACE to hit!'}
+                ? `${player.name} is hitting ${isMulti ? `Die ${activeIdx + 1}/${diceCount}` : 'the block'}...`
+                : isMulti
+                  ? `Tap or press SPACE to hit Die ${activeIdx + 1}/${diceCount}!`
+                  : 'Tap anywhere or press SPACE to hit!'}
             </p>
           )}
-          {phase === 'hitting' && (
+          {!allDone && dieStates[activeIdx] === 'hitting' && (
             <p className="dice-prompt dice-prompt--muted">Rolling...</p>
           )}
-          {phase === 'result' && (
+          {allDone && (
             <div className="dice-result-callout tabular">
-              {finalDice.length > 1
-                ? `${finalDice.join(' + ')} = ${sum}`
-                : `${sum}`}
+              {rolledValues.length > 1
+                ? `${rolledValues.join(' + ')} = ${runningSum}`
+                : `${runningSum}`}
             </div>
           )}
         </div>

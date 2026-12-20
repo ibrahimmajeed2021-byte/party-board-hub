@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { coinGain, coinLose, diceTick } from '../engine/sound'
 
-const PATTERN_LENGTH = 4
+const MEMORY_VARIANTS = [
+  { id: 'classic', label: 'Classic (4 Tiles)', length: 4, reverse: false },
+  { id: 'long', label: 'Long Flash (5 Tiles)', length: 5, reverse: false },
+  { id: 'reverse', label: 'Reverse Order!', length: 4, reverse: true },
+]
 
-function generatePattern() {
+function generatePattern(length) {
   const cells = []
-  while (cells.length < PATTERN_LENGTH) {
+  while (cells.length < length) {
     const pick = Math.floor(Math.random() * 9)
     if (cells[cells.length - 1] !== pick) {
       cells.push(pick)
@@ -14,26 +18,34 @@ function generatePattern() {
   return cells
 }
 
-function simulateCpuMemory(difficulty) {
+function simulateCpuMemory(difficulty, length) {
   if (difficulty === 'easy') {
-    const matched = Math.floor(Math.random() * 3) + 1
+    const matched = Math.min(length, Math.floor(Math.random() * 3) + 1)
     return { matched, timeMs: 3200 + Math.round(Math.random() * 1400) }
   }
   if (difficulty === 'hard') {
-    const matched = Math.random() < 0.8 ? 4 : 3
+    const matched = Math.random() < 0.78 ? length : Math.max(1, length - 1)
     return { matched, timeMs: 1400 + Math.round(Math.random() * 900) }
   }
-  const matched = Math.random() < 0.45 ? 4 : Math.random() < 0.75 ? 3 : 2
+  const matched =
+    Math.random() < 0.45
+      ? length
+      : Math.random() < 0.78
+        ? Math.max(1, length - 1)
+        : Math.max(1, length - 2)
   return { matched, timeMs: 2100 + Math.round(Math.random() * 1200) }
 }
 
 export default function MemoryGrid({ players, onFinish }) {
+  const [variant] = useState(
+    () => MEMORY_VARIANTS[Math.floor(Math.random() * MEMORY_VARIANTS.length)],
+  )
   const humans = useMemo(
     () => players.filter((p) => p.type === 'human'),
     [players],
   )
   const [humanIdx, setHumanIdx] = useState(0)
-  const [pattern, setPattern] = useState(() => generatePattern())
+  const [pattern, setPattern] = useState(() => generatePattern(variant.length))
   const [phase, setPhase] = useState(humans.length > 0 ? 'showing' : 'cpuOnly')
   const [litCell, setLitCell] = useState(null)
   const [entered, setEntered] = useState([])
@@ -55,18 +67,18 @@ export default function MemoryGrid({ players, onFinish }) {
           const entry =
             p.type === 'human'
               ? humanScores[p.id] || { matched: 0, timeMs: 9999 }
-              : simulateCpuMemory(p.difficulty)
+              : simulateCpuMemory(p.difficulty, variant.length)
           return {
             playerId: p.id,
             scoreValue: entry.matched * 10000 - entry.timeMs,
-            scoreLabel: `${entry.matched}/${PATTERN_LENGTH}`,
+            scoreLabel: `${entry.matched}/${variant.length}`,
           }
         })
         .sort((a, b) => b.scoreValue - a.scoreValue)
 
       onFinish(ranked)
     },
-    [players, onFinish],
+    [players, variant.length, onFinish],
   )
 
   useEffect(() => {
@@ -117,7 +129,7 @@ export default function MemoryGrid({ players, onFinish }) {
       setTimeout(() => {
         if (humanIdx + 1 < humans.length) {
           setHumanIdx((i) => i + 1)
-          setPattern(generatePattern())
+          setPattern(generatePattern(variant.length))
           setEntered([])
           setFeedback('')
           setPhase('showing')
@@ -126,18 +138,19 @@ export default function MemoryGrid({ players, onFinish }) {
         }
       }, 850)
     },
-    [activeHuman, humanIdx, humans.length, finalize],
+    [activeHuman, humanIdx, humans.length, variant.length, finalize],
   )
 
   const handleCellTap = useCallback(
     (cellIdx) => {
       if (phase !== 'input') return
       const step = entered.length
-      const expected = pattern[step]
+      const expectedSeq = variant.reverse ? [...pattern].reverse() : pattern
+      const expected = expectedSeq[step]
 
       if (cellIdx !== expected) {
         coinLose()
-        finishHumanTurn(step, `Matched ${step}/${PATTERN_LENGTH}`)
+        finishHumanTurn(step, `Matched ${step}/${variant.length}`)
         return
       }
 
@@ -149,10 +162,10 @@ export default function MemoryGrid({ players, onFinish }) {
 
       if (nextEntered.length === pattern.length) {
         coinGain()
-        finishHumanTurn(PATTERN_LENGTH, `Perfect ${PATTERN_LENGTH}/${PATTERN_LENGTH}!`)
+        finishHumanTurn(variant.length, `Perfect ${variant.length}/${variant.length}!`)
       }
     },
-    [phase, entered, pattern, finishHumanTurn],
+    [phase, entered, pattern, variant.reverse, variant.length, finishHumanTurn],
   )
 
   useEffect(() => {
@@ -188,11 +201,13 @@ export default function MemoryGrid({ players, onFinish }) {
             {phase === 'showing'
               ? 'Watch...'
               : phase === 'input'
-                ? `${entered.length}/${PATTERN_LENGTH}`
+                ? `${entered.length}/${variant.length}`
                 : feedback}
           </span>
         </div>
       )}
+
+      <span className="mg-variant-badge">{variant.label}</span>
 
       <div className="memory-grid" role="group" aria-label="Memory 3 by 3 grid">
         {Array.from({ length: 9 }, (_, idx) => (
@@ -213,9 +228,11 @@ export default function MemoryGrid({ players, onFinish }) {
 
       <p className="mg-hint">
         {phase === 'showing'
-          ? 'Watch the 4-tile flip sequence...'
+          ? `Watch the ${variant.length}-tile flip sequence...`
           : phase === 'input'
-            ? 'Repeat the sequence (tap tiles or press keys 1–9).'
+            ? variant.reverse
+              ? 'Repeat in REVERSE order (back-to-front)!'
+              : 'Repeat the sequence (tap tiles or press keys 1–9).'
             : feedback}
       </p>
     </div>

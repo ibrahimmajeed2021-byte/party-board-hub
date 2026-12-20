@@ -3,28 +3,45 @@ import { coinGain, coinLose } from '../engine/sound'
 
 const TOTAL_QUESTIONS = 5
 
-function makeQuestion() {
+function makeQuestion(variant) {
   const opPick = Math.floor(Math.random() * 3)
   let a = 0
   let b = 0
   let answer = 0
   let label = ''
 
-  if (opPick === 0) {
+  if (variant === 'missing') {
+    if (opPick === 0) {
+      a = 4 + Math.floor(Math.random() * 14)
+      b = 3 + Math.floor(Math.random() * 14)
+      answer = b
+      label = `${a} + ? = ${a + b}`
+    } else if (opPick === 1) {
+      b = 3 + Math.floor(Math.random() * 12)
+      const diff = 4 + Math.floor(Math.random() * 14)
+      answer = b + diff
+      label = `? − ${b} = ${diff}`
+    } else {
+      a = 2 + Math.floor(Math.random() * 7)
+      b = 2 + Math.floor(Math.random() * 8)
+      answer = b
+      label = `${a} × ? = ${a * b}`
+    }
+  } else if (opPick === 0) {
     a = 4 + Math.floor(Math.random() * 16)
     b = 3 + Math.floor(Math.random() * 14)
     answer = a + b
-    label = `${a} + ${b}`
+    label = `${a} + ${b} = ?`
   } else if (opPick === 1) {
     a = 10 + Math.floor(Math.random() * 18)
     b = 2 + Math.floor(Math.random() * (a - 2))
     answer = a - b
-    label = `${a} − ${b}`
+    label = `${a} − ${b} = ?`
   } else {
     a = 2 + Math.floor(Math.random() * 8)
     b = 2 + Math.floor(Math.random() * 8)
     answer = a * b
-    label = `${a} × ${b}`
+    label = `${a} × ${b} = ?`
   }
 
   const wrongSet = new Set([answer])
@@ -38,8 +55,8 @@ function makeQuestion() {
   return { label, answer, choices }
 }
 
-function makeQuestionSet() {
-  return Array.from({ length: TOTAL_QUESTIONS }, () => makeQuestion())
+function makeQuestionSet(variant) {
+  return Array.from({ length: TOTAL_QUESTIONS }, () => makeQuestion(variant))
 }
 
 function simulateCpuMath(difficulty) {
@@ -60,11 +77,14 @@ export default function QuickMath({ players, onFinish }) {
     () => players.filter((p) => p.type === 'human'),
     [players],
   )
+  const [variant] = useState(() =>
+    Math.random() < 0.5 ? 'standard' : 'missing',
+  )
   const [humanIdx, setHumanIdx] = useState(0)
   const [phase, setPhase] = useState(
     humans.length === 0 ? 'cpuOnly' : humans.length === 1 ? 'running' : 'ready',
   )
-  const [questions, setQuestions] = useState(() => makeQuestionSet())
+  const [questions, setQuestions] = useState(() => makeQuestionSet(variant))
   const [qIdx, setQIdx] = useState(0)
   const [correctCount, setCorrectCount] = useState(0)
   const [scoresMap, setScoresMap] = useState({})
@@ -158,7 +178,7 @@ export default function QuickMath({ players, onFinish }) {
 
         if (humanIdx + 1 < humans.length) {
           setHumanIdx((i) => i + 1)
-          setQuestions(makeQuestionSet())
+          setQuestions(makeQuestionSet(variant))
           setQIdx(0)
           setCorrectCount(0)
           setPhase('ready')
@@ -168,7 +188,7 @@ export default function QuickMath({ players, onFinish }) {
         }
       }
     },
-    [phase, currentQ, activeHuman, correctCount, qIdx, humanIdx, humans.length, finalize],
+    [phase, currentQ, activeHuman, correctCount, qIdx, humanIdx, humans.length, variant, finalize],
   )
 
   useEffect(() => {
@@ -221,7 +241,10 @@ export default function QuickMath({ players, onFinish }) {
       ) : (
         currentQ && (
           <div className="quick-math-box">
-            <div className="quick-math-expr tabular">{currentQ.label} = ?</div>
+            <span className="mg-variant-badge">
+              {variant === 'missing' ? 'Missing Number' : 'Standard Sprint'}
+            </span>
+            <div className="quick-math-expr tabular">{currentQ.label}</div>
             <div className="quick-math-choices">
               {currentQ.choices.map((val, idx) => (
                 <button

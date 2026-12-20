@@ -3,6 +3,12 @@ import { coinGain, diceLand } from '../engine/sound'
 
 const TOTAL_ROUNDS = 3
 
+const TRY_PROFILES = [
+  { id: 'steady', label: 'Steady', speed: 1.55, zoneWidth: 18, bonus: 0 },
+  { id: 'fast', label: 'Fast', speed: 2.35, zoneWidth: 18, bonus: 10 },
+  { id: 'narrow', label: 'Narrow Sweet Spot (+20)', speed: 1.9, zoneWidth: 11, bonus: 20 },
+]
+
 function simulateCpuStopBar(difficulty) {
   if (difficulty === 'easy') return 130 + Math.floor(Math.random() * 80)
   if (difficulty === 'hard') return 240 + Math.floor(Math.random() * 55)
@@ -70,11 +76,13 @@ export default function StopTheBar({ players, onFinish }) {
     return () => clearTimeout(t)
   }, [phase, finalize])
 
+  const currentProfile = TRY_PROFILES[(roundNum - 1) % TRY_PROFILES.length]
+
   // Smooth sweeping marker loop
   useEffect(() => {
     if (phase !== 'running') return undefined
     let rafId = 0
-    const speed = 1.65 + (roundNum - 1) * 0.42
+    const speed = currentProfile.speed
     const start = performance.now()
 
     function tick(now) {
@@ -89,7 +97,7 @@ export default function StopTheBar({ players, onFinish }) {
 
     rafId = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(rafId)
-  }, [phase, roundNum])
+  }, [phase, currentProfile.speed])
 
   const handleStop = useCallback(() => {
     if (phase === 'ready') {
@@ -99,9 +107,12 @@ export default function StopTheBar({ players, onFinish }) {
     if (phase !== 'running' || !activeHuman) return
 
     const distFromCenter = Math.abs(markerRef.current - 50)
-    const roundPts = Math.max(0, Math.round(100 - distFromCenter * 2.4))
+    const halfZone = currentProfile.zoneWidth / 2
+    const inSweetSpot = distFromCenter <= halfZone
+    const basePts = Math.max(0, Math.round(100 - distFromCenter * 2.4))
+    const roundPts = basePts + (inSweetSpot ? currentProfile.bonus : 0)
     diceLand()
-    if (roundPts >= 82) {
+    if (inSweetSpot) {
       coinGain()
       setBullseyeFlash(true)
       setTimeout(() => setBullseyeFlash(false), 520)
@@ -154,7 +165,7 @@ export default function StopTheBar({ players, onFinish }) {
         }
       }
     }, 620)
-  }, [phase, activeHuman, totalPts, roundNum, humanIdx, humans.length, cpus, finalize])
+  }, [phase, activeHuman, totalPts, roundNum, humanIdx, humans.length, cpus, currentProfile.zoneWidth, currentProfile.bonus, finalize])
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -192,11 +203,19 @@ export default function StopTheBar({ players, onFinish }) {
         </div>
       )}
 
+      <span className="mg-variant-badge">{currentProfile.label}</span>
+
       <div
         className={`stopbar-track stopbar-track--3d ${bullseyeFlash ? 'is-bullseye' : ''}`}
         aria-label="Timing bar"
       >
-        <div className="stopbar-sweetspot" />
+        <div
+          className="stopbar-sweetspot"
+          style={{
+            left: `${50 - currentProfile.zoneWidth / 2}%`,
+            width: `${currentProfile.zoneWidth}%`,
+          }}
+        />
         <div
           className="stopbar-marker"
           style={{ left: `${markerPct}%` }}

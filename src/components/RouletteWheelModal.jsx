@@ -39,7 +39,6 @@ function buildSlicePath(cx, cy, r, startDeg, endDeg) {
 
 function buildSlices(outcomes, spaceType) {
   const palette = spaceType === 'lucky' ? LUCKY_PALETTE : UNLUCKY_PALETTE
-  // Give each slice a readable minimum angle (42deg) and distribute remainder by weight
   const minAngle = 42
   const totalMin = minAngle * outcomes.length
   const distributable = Math.max(0, 360 - totalMin)
@@ -62,6 +61,16 @@ function buildSlices(outcomes, spaceType) {
   })
 }
 
+function getSliceIndexAtTop(slices, rotationDeg) {
+  const pointerAngle = (((360 - (rotationDeg % 360)) % 360) + 360) % 360
+  for (let i = 0; i < slices.length; i += 1) {
+    if (pointerAngle >= slices[i].startDeg && pointerAngle < slices[i].endDeg) {
+      return i
+    }
+  }
+  return 0
+}
+
 export default function RouletteWheelModal({ spaceType, player, onComplete }) {
   const outcomes = useMemo(() => SPECIAL_OUTCOMES[spaceType] || [], [spaceType])
   const slices = useMemo(
@@ -70,19 +79,77 @@ export default function RouletteWheelModal({ spaceType, player, onComplete }) {
   )
 
   const [phase, setPhase] = useState('spinning') // spinning | decelerating | locked
-  const [targetRotation, setTargetRotation] = useState(0)
   const [chosenOutcome, setChosenOutcome] = useState(null)
   const [pointerTick, setPointerTick] = useState(false)
 
+  const wheelElRef = useRef(null)
+  const angleRef = useRef(0)
+  const lastSliceRef = useRef(-1)
+  const decelRef = useRef(null) // { startAngle, targetAngle, startTime, durationMs, outcome, holdMs }
   const stoppedRef = useRef(false)
-  const timersRef = useRef([])
+  const phaseRef = useRef('spinning')
 
+  // Continuous 60fps RAF loop for energetic spin + smooth quartic coast-to-stop
   useEffect(() => {
-    const timers = timersRef.current
-    return () => {
-      for (const id of timers) clearTimeout(id)
+    let rafId = 0
+    let lastTime = performance.now()
+    let tickCount = 0
+    let closeTimer = null
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000)
+      lastTime = now
+
+      if (phaseRef.current === 'spinning') {
+        angleRef.current += 340 * dt
+        if (wheelElRef.current) {
+          wheelElRef.current.style.transform = `rotate(${angleRef.current}deg)`
+        }
+      } else if (phaseRef.current === 'decelerating' && decelRef.current) {
+        const d = decelRef.current
+        const t = Math.min(1, (now - d.startTime) / d.durationMs)
+        // Smooth quartic ease-out for weighty physical coasting
+        const ease = 1 - Math.pow(1 - t, 4)
+        const currentAngle = d.startAngle + (d.targetAngle - d.startAngle) * ease
+        angleRef.current = currentAngle
+
+        if (wheelElRef.current) {
+          wheelElRef.current.style.transform = `rotate(${currentAngle}deg)`
+        }
+
+        // Fire diceTick + needle bounce every time a slice boundary crosses the top pointer
+        const sliceIdx = getSliceIndexAtTop(slices, currentAngle)
+        if (sliceIdx !== lastSliceRef.current) {
+          lastSliceRef.current = sliceIdx
+          tickCount += 1
+          diceTick(tickCount)
+          setPointerTick(true)
+          setTimeout(() => setPointerTick(false), 70)
+        }
+
+        if (t >= 1) {
+          phaseRef.current = 'locked'
+          setPhase('locked')
+          diceLand()
+          if (spaceType === 'lucky') coinGain()
+          else coinLose()
+
+          closeTimer = setTimeout(() => {
+            onComplete(d.outcome)
+          }, d.holdMs)
+          return
+        }
+      }
+
+      rafId = requestAnimationFrame(frame)
     }
-  }, [])
+
+    rafId = requestAnimationFrame(frame)
+    return () => {
+      cancelAnimationFrame(rafId)
+      if (closeTimer) clearTimeout(closeTimer)
+    }
+  }, [slices, spaceType, onComplete])
 
   const triggerStop = useCallback(() => {
     if (stoppedRef.current || slices.length === 0) return
@@ -92,49 +159,33 @@ export default function RouletteWheelModal({ spaceType, player, onComplete }) {
     const slice = slices.find((s) => s.outcome.id === picked.id) || slices[0]
 
     const isCpu = player?.type === 'cpu'
-    const decelMs = isCpu ? 1150 : 1450
-    const holdMs = isCpu ? 920 : 1320
-    const extraTurns = isCpu ? 3 : 4
-    const finalAngle = extraTurns * 360 + (360 - slice.midDeg)
+    const startAngle = angleRef.current
+    const currMod = ((startAngle % 360) + 360) % 360
+    const desiredMod = (360 - slice.midDeg + 360) % 360
+    const forward = (desiredMod - currMod + 360) % 360
+    const extraTurns = isCpu ? 2 : 2
+    const targetAngle = startAngle + extraTurns * 360 + forward
+
+    lastSliceRef.current = getSliceIndexAtTop(slices, startAngle)
+    decelRef.current = {
+      startAngle,
+      targetAngle,
+      startTime: performance.now(),
+      durationMs: isCpu ? 1750 : 2180,
+      outcome: picked,
+      holdMs: isCpu ? 950 : 1320,
+    }
 
     setChosenOutcome(picked)
-    setTargetRotation(finalAngle)
+    phaseRef.current = 'decelerating'
     setPhase('decelerating')
+  }, [slices, spaceType, outcomes, player])
 
-    // Slowing diceTick SFX + subtle needle bounce
-    const ticks = isCpu
-      ? [0, 90, 200, 340, 520, 740, 980]
-      : [0, 80, 175, 290, 430, 600, 810, 1060, 1300]
-
-    ticks.forEach((ms, idx) => {
-      const t = setTimeout(() => {
-        diceTick(idx)
-        setPointerTick(true)
-        setTimeout(() => setPointerTick(false), 75)
-      }, ms)
-      timersRef.current.push(t)
-    })
-
-    const lockTimer = setTimeout(() => {
-      setPhase('locked')
-      diceLand()
-      if (spaceType === 'lucky') coinGain()
-      else coinLose()
-    }, decelMs)
-    timersRef.current.push(lockTimer)
-
-    const closeTimer = setTimeout(() => {
-      onComplete(picked)
-    }, decelMs + holdMs)
-    timersRef.current.push(closeTimer)
-  }, [slices, spaceType, outcomes, player, onComplete])
-
-  // CPU auto-stop after ~0.8s
+  // CPU auto-stop after ~0.75s
   useEffect(() => {
     if (!player || player.type !== 'cpu') return undefined
-    const t = setTimeout(() => triggerStop(), 800)
-    timersRef.current.push(t)
-    return undefined
+    const t = setTimeout(() => triggerStop(), 750)
+    return () => clearTimeout(t)
   }, [player, triggerStop])
 
   // Human Spacebar stop
@@ -190,18 +241,7 @@ export default function RouletteWheelModal({ spaceType, player, onComplete }) {
             aria-hidden="true"
           />
 
-          <div
-            className={`roulette-wheel-wrap ${phase === 'spinning' ? 'is-spinning' : 'is-decelerating'}`}
-            style={
-              phase !== 'spinning'
-                ? {
-                    transform: `rotate(${targetRotation}deg)`,
-                    transitionDuration:
-                      player.type === 'cpu' ? '1.15s' : '1.45s',
-                  }
-                : undefined
-            }
-          >
+          <div ref={wheelElRef} className="roulette-wheel-wrap">
             <svg viewBox="0 0 240 240" className="roulette-svg">
               <circle
                 cx="120"
@@ -259,7 +299,7 @@ export default function RouletteWheelModal({ spaceType, player, onComplete }) {
             </p>
           )}
           {phase === 'decelerating' && (
-            <p className="dice-prompt dice-prompt--muted">Slowing down...</p>
+            <p className="dice-prompt dice-prompt--muted">Coasting to a stop...</p>
           )}
           {phase === 'locked' && chosenOutcome && (
             <div className="roulette-result-badge">

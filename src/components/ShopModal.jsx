@@ -105,7 +105,7 @@ export default function ShopModal({
       aria-modal="true"
       aria-label="Item Shop"
     >
-      <div className="modal-card modal-card--shop modal-card--animate">
+      <div className="modal-card modal-card--shop modal-card--shop-3d modal-card--animate">
         <div className="shop-counter-strip">
           <div className="shop-counter-left">
             <span className="modal-badge modal-badge--shop">
@@ -165,7 +165,7 @@ export default function ShopModal({
                 onClick={() => triggerPurchase(item)}
               >
                 <div className="shop-item-top">
-                  <span className="shop-item-icon">
+                  <span className="shop-item-pedestal">
                     <ItemIcon itemId={item.id} size={18} />
                   </span>
                   <div className="shop-item-badges">

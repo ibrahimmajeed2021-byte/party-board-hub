@@ -3790,3 +3790,188 @@ button {
   transform: rotateX(-115deg);
   border-color: #38bdf8;
 }
+
+/* ===== M3.95 Sequential Dice, Variations, 3D Merchant Counter & Cohesive 3D Chrome ===== */
+
+/* Sequential Double/Triple Dice States */
+.dice-cube-slot.is-pending-die {
+  opacity: 0.36;
+  transform: scale(0.84);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.dice-cube-slot.is-completed-die {
+  opacity: 0.72;
+  transform: scale(0.88);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.dice-cube--pending {
+  transform: rotateX(-16deg) rotateY(22deg);
+}
+
+.dice-subtotal-pill {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background-color: var(--bg-surface);
+  border: 1px solid rgba(245, 184, 46, 0.5);
+  color: var(--gold);
+  font-size: 0.92rem;
+  font-weight: 800;
+  animation: sum-pop 0.22s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+}
+
+/* Minigame Variations, Star Coins & Final 3s Surge */
+.mg-variant-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background-color: rgba(245, 184, 46, 0.14);
+  border: 1px solid rgba(245, 184, 46, 0.38);
+  color: var(--gold);
+}
+
+.surge-banner {
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  background-color: rgba(242, 100, 87, 0.22);
+  border: 1px solid var(--coral);
+  color: #fca5a5;
+  animation: bomb-pulse 0.35s ease-in-out infinite alternate;
+}
+
+.coin-disc-3d--star {
+  width: 25px;
+  height: 25px;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #f5b82e 50%, #d97706 100%);
+  border: 2px solid #ffffff;
+  color: #111318;
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Immersive 3D Merchant Counter Shop */
+.modal-card--shop-3d {
+  perspective: 1100px;
+  border-color: rgba(245, 184, 46, 0.34);
+  box-shadow:
+    0 10px 0 #0a0c10,
+    0 24px 48px rgba(0, 0, 0, 0.65);
+}
+
+.modal-card--shop-3d .shop-counter-strip {
+  background: linear-gradient(180deg, #1d222d 0%, #14171f 100%);
+  border-color: rgba(245, 184, 46, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 4px 0 #0b0d12;
+}
+
+.modal-card--shop-3d .shop-item-card {
+  background: linear-gradient(180deg, #1d222e 0%, #141720 100%);
+  box-shadow:
+    0 5px 0 #0a0c10,
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transform-style: preserve-3d;
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.14s ease,
+    border-color 0.14s ease,
+    background-color 0.14s ease;
+}
+
+.modal-card--shop-3d .shop-item-card.is-affordable:hover:not(:disabled) {
+  transform: translateY(-4px) rotateX(4deg);
+  box-shadow:
+    0 8px 0 #0a0c10,
+    0 12px 18px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  border-color: rgba(245, 184, 46, 0.55);
+}
+
+.modal-card--shop-3d .shop-item-card.is-affordable:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #0a0c10;
+}
+
+.shop-item-pedestal {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #272d3d 0%, #171b24 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 3px 0 #0a0c10,
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: var(--gold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Cohesive 3D Tabletop UI Chrome (Buttons, HUD Cards, Item Chips, Mode Cards) */
+.btn-primary {
+  box-shadow:
+    0 4px 0 #9ca3af,
+    inset 0 1px 0 #ffffff;
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #9ca3af;
+}
+
+.btn-secondary {
+  background: linear-gradient(180deg, #1d222e 0%, #141720 100%);
+  box-shadow:
+    0 3px 0 #0a0c10,
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.btn-secondary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0a0c10;
+}
+
+.hud-player-card {
+  background: linear-gradient(180deg, #191d27 0%, #13161e 100%);
+  box-shadow:
+    0 3px 0 #0a0c10,
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.item-chip {
+  background: linear-gradient(180deg, #212635 0%, #171b25 100%);
+  box-shadow:
+    0 3px 0 #0a0c10,
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.12s ease;
+}
+
+.item-chip:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0a0c10;
+}
+
+.mode-card {
+  background: linear-gradient(180deg, #1a1f2b 0%, #13161e 100%);
+  box-shadow:
+    0 4px 0 #0a0c10,
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.mode-card:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #0a0c10;
+}
