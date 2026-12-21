@@ -1,3 +1,4 @@
+import { mascot } from '../shared/ToyWorld'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { getThemeConfig } from '../../config/themes'
@@ -96,190 +97,7 @@ function createTileTexture(tileNumber, tileType) {
   })
 }
 
-function createPawnMesh(variant, hexColor) {
-  const group = new THREE.Group()
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(hexColor),
-    roughness: 0.28,
-    metalness: 0.18,
-  })
-  const darkMat = new THREE.MeshStandardMaterial({
-    color: 0x111318,
-    roughness: 0.5,
-    metalness: 0.25,
-  })
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xf5b82e,
-    roughness: 0.24,
-    metalness: 0.65,
-  })
-  const glowMat = new THREE.MeshStandardMaterial({
-    color: 0xe0f2fe,
-    emissive: 0x38bdf8,
-    emissiveIntensity: 0.55,
-    roughness: 0.2,
-  })
-
-  // Ground pedestal + metallic bevelled trim ring
-  const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.39, 0.16, 20),
-    bodyMat,
-  )
-  base.position.y = 0.08
-  base.castShadow = true
-  base.receiveShadow = true
-  group.add(base)
-
-  const trimRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.35, 0.032, 10, 24),
-    goldMat,
-  )
-  trimRing.rotation.x = Math.PI / 2
-  trimRing.position.y = 0.16
-  group.add(trimRing)
-
-  // Tapered torso + collar
-  const torso = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.3, 0.56, 18),
-    bodyMat,
-  )
-  torso.position.y = 0.44
-  torso.castShadow = true
-  group.add(torso)
-
-  const collar = new THREE.Mesh(
-    new THREE.TorusGeometry(0.2, 0.035, 8, 20),
-    darkMat,
-  )
-  collar.rotation.x = Math.PI / 2
-  collar.position.y = 0.7
-  group.add(collar)
-
-  const v = variant % 4
-
-  if (v === 0) {
-    // Crowned Knight
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 16), bodyMat)
-    head.position.y = 0.89
-    head.castShadow = true
-    group.add(head)
-
-    const crown = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.21, 0.16, 0.15, 6),
-      goldMat,
-    )
-    crown.position.y = 1.15
-    crown.castShadow = true
-    group.add(crown)
-
-    const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), glowMat)
-    jewel.position.set(0, 1.17, 0.17)
-    group.add(jewel)
-  } else if (v === 1) {
-    // Cat / Fox ears
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 16), bodyMat)
-    head.position.y = 0.89
-    head.castShadow = true
-    group.add(head)
-
-    const earGeo = new THREE.ConeGeometry(0.095, 0.27, 8)
-    const earL = new THREE.Mesh(earGeo, bodyMat)
-    earL.position.set(-0.14, 1.15, 0)
-    earL.rotation.z = 0.28
-    earL.castShadow = true
-    group.add(earL)
-
-    const earR = new THREE.Mesh(earGeo, bodyMat)
-    earR.position.set(0.14, 1.15, 0)
-    earR.rotation.z = -0.28
-    earR.castShadow = true
-    group.add(earR)
-  } else if (v === 2) {
-    // Star Mage Hat
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 16), bodyMat)
-    head.position.y = 0.87
-    head.castShadow = true
-    group.add(head)
-
-    const brim = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.36, 0.05, 18),
-      bodyMat,
-    )
-    brim.position.y = 1.03
-    brim.castShadow = true
-    group.add(brim)
-
-    const hatBand = new THREE.Mesh(
-      new THREE.TorusGeometry(0.21, 0.028, 8, 20),
-      goldMat,
-    )
-    hatBand.rotation.x = Math.PI / 2
-    hatBand.position.y = 1.08
-    group.add(hatBand)
-
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.46, 16), bodyMat)
-    hat.position.y = 1.27
-    hat.castShadow = true
-    group.add(hat)
-  } else {
-    // Visor Bot
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.44, 0.38, 0.4),
-      bodyMat,
-    )
-    head.position.y = 0.91
-    head.castShadow = true
-    group.add(head)
-
-    const visor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34, 0.14, 0.09),
-      glowMat,
-    )
-    visor.position.set(0, 0.92, 0.19)
-    group.add(visor)
-
-    const stem = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8),
-      darkMat,
-    )
-    stem.position.y = 1.17
-    group.add(stem)
-
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), goldMat)
-    bulb.position.y = 1.29
-    group.add(bulb)
-  }
-
-  // Subtle eye dots on non-bot variants facing +Z
-  if (v !== 3) {
-    const eyeGeo = new THREE.SphereGeometry(0.036, 8, 8)
-    const eyeL = new THREE.Mesh(eyeGeo, darkMat)
-    eyeL.position.set(-0.08, 0.91, 0.215)
-    group.add(eyeL)
-
-    const eyeR = new THREE.Mesh(eyeGeo, darkMat)
-    eyeR.position.set(0.08, 0.91, 0.215)
-    group.add(eyeR)
-  }
-
-  // Active turn ring + soft halo
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.45, 0.59, 32),
-    new THREE.MeshBasicMaterial({
-      color: 0xf5b82e,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.92,
-    }),
-  )
-  ring.rotation.x = -Math.PI / 2
-  ring.position.y = 0.03
-  ring.name = 'activeRing'
-  ring.visible = false
-  group.add(ring)
-
-  return group
-}
+const createPawnMesh = mascot
 
 function buildConnectionsGroup(boardFlipped) {
   const group = new THREE.Group()
@@ -470,14 +288,14 @@ export default function SnakesBoard3D({
       antialias: true,
       powerPreference: 'high-performance',
     })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65))
     renderer.setSize(width, height)
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.type = THREE.PCFShadowMap
     container.appendChild(renderer.domElement)
 
     // Themed Lighting
-    const hemi = new THREE.HemisphereLight(cfg.hemiSky, cfg.hemiGround, 0.82)
+    const hemi = new THREE.HemisphereLight(cfg.hemiSky, cfg.hemiGround, 1.6)
     scene.add(hemi)
 
     const keyLight = new THREE.DirectionalLight(cfg.keyColor, cfg.keyIntensity)
@@ -491,6 +309,7 @@ export default function SnakesBoard3D({
     keyLight.shadow.camera.right = d
     keyLight.shadow.camera.top = d
     keyLight.shadow.camera.bottom = -d
+    keyLight.shadow.normalBias = .035
     keyLight.shadow.bias = -0.0005
     scene.add(keyLight)
 
@@ -565,14 +384,14 @@ export default function SnakesBoard3D({
     }
 
     // Shared 3D Surrounding Diorama Environment & Burst Particle Pool
-    const env = buildBoardEnvironment(scene, theme, 9.8)
+    const env = buildBoardEnvironment(scene, theme, 'sea')
     const burstSystem = createBurstSystem(scene)
     burstRef.current = burstSystem
 
     // 64 Extruded 3D Tiles
     const tileGeo = new THREE.BoxGeometry(TILE_SIZE, TILE_HEIGHT, TILE_SIZE)
     const sideMat = new THREE.MeshStandardMaterial({
-      color: 0x151821,
+      color: 0xffdf8e,
       roughness: 0.75,
       metalness: 0.1,
     })
@@ -656,6 +475,12 @@ export default function SnakesBoard3D({
       const w = container.clientWidth || 320
       const h = container.clientHeight || 320
       camera.aspect = w / h
+      // Keep the playable area clear of the action panel, including after rotation.
+      const wide = w > h * 1.24
+      const dx = wide ? Math.min(w * .16, 155) : 0
+      const dy = wide ? -h * .074 : h * .092
+      camera.setViewOffset(w,h,dx,dy,w,h)
+      env.fit(camera.aspect)
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
     })
@@ -667,12 +492,13 @@ export default function SnakesBoard3D({
     const desiredLook = new THREE.Vector3(0, 0.3, 0)
 
     let rafId = 0
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
     const clock = new THREE.Clock()
 
     function animate() {
       rafId = requestAnimationFrame(animate)
       const dt = Math.min(0.05, clock.getDelta())
-      const elapsed = clock.elapsedTime
+      const elapsed = reduceMotion ? 0 : clock.elapsedTime
       const nowMs = performance.now()
 
       env.update(elapsed)
@@ -724,6 +550,7 @@ export default function SnakesBoard3D({
         const ease = 1 - Math.pow(1 - t, 3)
 
         entry.currentPos.lerpVectors(entry.startPos, entry.targetPos, ease)
+        if (t >= 1) entry.mesh.rotation.y *= Math.exp(-dt * 12)
 
         let yLift = 0
         if (t < 1) {
@@ -748,7 +575,7 @@ export default function SnakesBoard3D({
       }
 
       // Cinematic Opening Fly-In (~1.4s) -> Smooth Follow / Overview Camera
-      if (flyInActiveRef.current) {
+      if (!reduceMotion && flyInActiveRef.current) {
         const ft = Math.min(1, (nowMs - flyInStartMs) / FLY_IN_MS)
         const ease = 1 - Math.pow(1 - ft, 3)
         const sweepAngle = (1 - ease) * 0.85
@@ -767,16 +594,16 @@ export default function SnakesBoard3D({
         }
       } else {
         if (cameraModeRef.current === 'follow' && activePawnPos) {
-          const clampedX = THREE.MathUtils.clamp(activePawnPos.x, -7.2, 7.2)
-          const clampedZ = THREE.MathUtils.clamp(activePawnPos.z, -7.2, 7.6)
+          const clampedX = THREE.MathUtils.clamp(activePawnPos.x, -9.8, 9.8)
+          const clampedZ = THREE.MathUtils.clamp(activePawnPos.z, -9.8, 9.8)
           desiredCamPos.set(clampedX * 0.88, 7.2, clampedZ + 7.4)
           desiredLook.set(clampedX, 0.55, clampedZ - 0.5)
         } else {
           const isPortrait = camera.aspect < 0.92
           desiredCamPos.set(
             0,
-            isPortrait ? 23.5 : 18.2,
-            isPortrait ? 16.5 : 13.8,
+            isPortrait ? 33 / camera.aspect : 38,
+            isPortrait ? 16 : 11,
           )
           desiredLook.set(0, 0, 0.4)
         }
@@ -786,7 +613,7 @@ export default function SnakesBoard3D({
       }
 
       // Subtle decaying impact camera shake
-      if (shakeRef.current > 0.005) {
+      if (!reduceMotion && shakeRef.current > 0.005) {
         const mag = shakeRef.current * 0.36
         camera.position.x += (Math.random() - 0.5) * mag
         camera.position.y += (Math.random() - 0.5) * mag * 0.7
@@ -797,7 +624,7 @@ export default function SnakesBoard3D({
 
       camera.lookAt(lookTarget)
 
-      renderer.render(scene, camera)
+      if (!document.querySelector('.festival-game')) renderer.render(scene, camera)
     }
 
     animate()

@@ -1,3 +1,4 @@
+import { mascot } from '../shared/ToyWorld'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { getThemeConfig } from '../../config/themes'
@@ -118,154 +119,9 @@ function createCenterGoalTexture() {
 }
 
 function createLudoPawnMesh(variant, hexColor, playerId, tokenIdx) {
-  const group = new THREE.Group()
+  const group = mascot(variant,hexColor,true)
   group.userData = { playerId, tokenIdx }
-
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(hexColor),
-    roughness: 0.28,
-    metalness: 0.18,
-  })
-  const darkMat = new THREE.MeshStandardMaterial({
-    color: 0x111318,
-    roughness: 0.5,
-    metalness: 0.25,
-  })
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xf5b82e,
-    roughness: 0.24,
-    metalness: 0.65,
-  })
-  const glowMat = new THREE.MeshStandardMaterial({
-    color: 0xe0f2fe,
-    emissive: 0x38bdf8,
-    emissiveIntensity: 0.55,
-    roughness: 0.2,
-  })
-
-  const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.24, 0.29, 0.13, 18),
-    bodyMat,
-  )
-  base.position.y = 0.065
-  base.castShadow = true
-  base.receiveShadow = true
-  group.add(base)
-
-  const trimRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.26, 0.024, 8, 20),
-    goldMat,
-  )
-  trimRing.rotation.x = Math.PI / 2
-  trimRing.position.y = 0.13
-  group.add(trimRing)
-
-  const torso = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.14, 0.22, 0.42, 16),
-    bodyMat,
-  )
-  torso.position.y = 0.34
-  torso.castShadow = true
-  group.add(torso)
-
-  const v = variant % 4
-  if (v === 0) {
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), bodyMat)
-    head.position.y = 0.66
-    head.castShadow = true
-    group.add(head)
-
-    const crown = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.12, 0.12, 6),
-      goldMat,
-    )
-    crown.position.y = 0.86
-    crown.castShadow = true
-    group.add(crown)
-  } else if (v === 1) {
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), bodyMat)
-    head.position.y = 0.66
-    head.castShadow = true
-    group.add(head)
-
-    const earGeo = new THREE.ConeGeometry(0.075, 0.21, 8)
-    const earL = new THREE.Mesh(earGeo, bodyMat)
-    earL.position.set(-0.11, 0.85, 0)
-    earL.rotation.z = 0.28
-    group.add(earL)
-    const earR = new THREE.Mesh(earGeo, bodyMat)
-    earR.position.set(0.11, 0.85, 0)
-    earR.rotation.z = -0.28
-    group.add(earR)
-  } else if (v === 2) {
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 14), bodyMat)
-    head.position.y = 0.65
-    head.castShadow = true
-    group.add(head)
-
-    const brim = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.27, 0.27, 0.04, 16),
-      bodyMat,
-    )
-    brim.position.y = 0.77
-    group.add(brim)
-
-    const hatBand = new THREE.Mesh(
-      new THREE.TorusGeometry(0.16, 0.022, 8, 18),
-      goldMat,
-    )
-    hatBand.rotation.x = Math.PI / 2
-    hatBand.position.y = 0.81
-    group.add(hatBand)
-
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.35, 14), bodyMat)
-    hat.position.y = 0.96
-    hat.castShadow = true
-    group.add(hat)
-  } else {
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34, 0.28, 0.3),
-      bodyMat,
-    )
-    head.position.y = 0.68
-    head.castShadow = true
-    group.add(head)
-
-    const visor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.26, 0.11, 0.07),
-      glowMat,
-    )
-    visor.position.set(0, 0.69, 0.14)
-    group.add(visor)
-
-    const stem = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.024, 0.024, 0.12, 8),
-      darkMat,
-    )
-    stem.position.y = 0.86
-    group.add(stem)
-
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), goldMat)
-    bulb.position.y = 0.93
-    group.add(bulb)
-  }
-
-  // Selectable highlight ring
-  const selectRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.33, 0.46, 28),
-    new THREE.MeshBasicMaterial({
-      color: 0xf5b82e,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.95,
-    }),
-  )
-  selectRing.rotation.x = -Math.PI / 2
-  selectRing.position.y = 0.025
-  selectRing.name = 'selectRing'
-  selectRing.visible = false
-  group.add(selectRing)
-
+  group.scale.setScalar(.86)
   // Invisible larger hit cylinder for effortless mobile touch raycasting
   const hitMesh = new THREE.Mesh(
     new THREE.CylinderGeometry(0.42, 0.42, 1.15, 12),
@@ -369,14 +225,14 @@ export default function LudoBoard3D({
       antialias: true,
       powerPreference: 'high-performance',
     })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65))
     renderer.setSize(width, height)
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.type = THREE.PCFShadowMap
     container.appendChild(renderer.domElement)
 
     // Themed Lighting
-    scene.add(new THREE.HemisphereLight(cfg.hemiSky, cfg.hemiGround, 0.84))
+    scene.add(new THREE.HemisphereLight(cfg.hemiSky, cfg.hemiGround, 1.6))
 
     const keyLight = new THREE.DirectionalLight(cfg.keyColor, cfg.keyIntensity)
     keyLight.position.set(12, 22, 14)
@@ -389,6 +245,7 @@ export default function LudoBoard3D({
     keyLight.shadow.camera.right = d
     keyLight.shadow.camera.top = d
     keyLight.shadow.camera.bottom = -d
+    keyLight.shadow.normalBias = .035
     keyLight.shadow.bias = -0.0005
     scene.add(keyLight)
 
@@ -463,7 +320,7 @@ export default function LudoBoard3D({
     }
 
     // Shared 3D Surrounding Diorama Environment & Burst Particle Pool
-    const env = buildBoardEnvironment(scene, theme, 10.7)
+    const env = buildBoardEnvironment(scene, theme, 'candy')
     const burstSystem = createBurstSystem(scene)
     burstRef.current = burstSystem
 
@@ -476,15 +333,18 @@ export default function LudoBoard3D({
     // 4 Corner Home Yard Pads (6x6 cell footprints)
     const yardSize = CELL_STEP * 5.75
     const yardGeo = new THREE.BoxGeometry(yardSize, 0.32, yardSize)
+    const padRim = new THREE.TorusGeometry(.53,.064,6,24)
+    const rimGold = new THREE.MeshStandardMaterial({ color:0xffc437 })
+    const homeDisc = new THREE.CylinderGeometry(2.61,2.69,.08,48)
     const padSlotGeo = new THREE.CylinderGeometry(0.42, 0.44, 0.06, 20)
     const padSlotMat = new THREE.MeshStandardMaterial({
-      color: 0x111318,
+      color: 0xfffbda,
       roughness: 0.85,
     })
 
     for (const cfg of SEAT_CONFIG) {
-      const hex = seatColors[cfg.seat] || '#232836'
-      const yardColor = new THREE.Color(hex).multiplyScalar(0.32)
+      const hex = seatColors[cfg.seat] || '#92c9dd'
+      const yardColor = new THREE.Color(hex).lerp(new THREE.Color(0xffffff), .19)
       const yardMesh = new THREE.Mesh(
         yardGeo,
         new THREE.MeshStandardMaterial({
@@ -501,6 +361,12 @@ export default function LudoBoard3D({
       yardMesh.castShadow = true
       scene.add(yardMesh)
 
+      const home = new THREE.Mesh(homeDisc, new THREE.MeshStandardMaterial({
+        color: new THREE.Color(hex).lerp(new THREE.Color(0xffffff), .67),
+      }))
+      home.position.set(center.x,BOARD_TOP_Y-.024,center.z)
+      home.receiveShadow=true
+      scene.add(home)
       // Yard accent border frame
       if (seatColors[cfg.seat]) {
         const borderMesh = new THREE.Mesh(
@@ -520,14 +386,18 @@ export default function LudoBoard3D({
         const pad = new THREE.Mesh(padSlotGeo, padSlotMat)
         pad.position.set(sp.x, BOARD_TOP_Y + 0.01, sp.z)
         pad.receiveShadow = true
-        scene.add(pad)
+        const rim = new THREE.Mesh(padRim,rimGold)
+        rim.rotation.x = -Math.PI / 2
+        rim.position.copy(pad.position)
+        rim.position.y += .023
+        scene.add(pad,rim)
       }
     }
 
     // 52 Outer Track Extruded Tiles
     const tileGeo = new THREE.BoxGeometry(TILE_SIZE, TILE_HEIGHT, TILE_SIZE)
     const sideMat = new THREE.MeshStandardMaterial({
-      color: 0x151821,
+      color: 0xffdf8e,
       roughness: 0.75,
     })
     const pulseRings = []
@@ -609,7 +479,7 @@ export default function LudoBoard3D({
 
     // 4 Private 5-Space Home Columns
     for (const cfg of SEAT_CONFIG) {
-      const hex = seatColors[cfg.seat] || '#334155'
+      const hex = seatColors[cfg.seat] || '#75b0d4'
       const colColor = new THREE.Color(hex).multiplyScalar(0.55)
       const colMat = new THREE.MeshStandardMaterial({
         color: colColor,
@@ -695,6 +565,12 @@ export default function LudoBoard3D({
       const w = container.clientWidth || 320
       const h = container.clientHeight || 320
       camera.aspect = w / h
+      // Keep the playable area clear of the action panel, including after rotation.
+      const wide = w > h * 1.24
+      const dx = wide ? Math.min(w * .16, 155) : 0
+      const dy = wide ? -h * .074 : h * .092
+      camera.setViewOffset(w,h,dx,dy,w,h)
+      env.fit(camera.aspect)
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
     })
@@ -705,12 +581,13 @@ export default function LudoBoard3D({
     const desiredLook = new THREE.Vector3(0, 0.25, 0)
 
     let rafId = 0
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
     const clock = new THREE.Clock()
 
     function animate() {
       rafId = requestAnimationFrame(animate)
       const dt = Math.min(0.05, clock.getDelta())
-      const elapsed = clock.elapsedTime
+      const elapsed = reduceMotion ? 0 : clock.elapsedTime
       const nowMs = performance.now()
 
       env.update(elapsed)
@@ -770,6 +647,7 @@ export default function LudoBoard3D({
         const ease = 1 - Math.pow(1 - t, 3)
 
         entry.currentPos.lerpVectors(entry.startPos, entry.targetPos, ease)
+        if (t >= 1) entry.mesh.rotation.y *= Math.exp(-dt * 12)
 
         let yLift = 0
         if (t < 1) {
@@ -798,7 +676,7 @@ export default function LudoBoard3D({
       }
 
       // Cinematic Opening Fly-In (~1.4s) -> Smooth Follow / Overview Camera
-      if (flyInActiveRef.current) {
+      if (!reduceMotion && flyInActiveRef.current) {
         const ft = Math.min(1, (nowMs - flyInStartMs) / FLY_IN_MS)
         const ease = 1 - Math.pow(1 - ft, 3)
         const sweepAngle = (1 - ease) * 0.85
@@ -825,8 +703,8 @@ export default function LudoBoard3D({
           const isPortrait = camera.aspect < 0.92
           desiredCamPos.set(
             0,
-            isPortrait ? 26 : 20.5,
-            isPortrait ? 17.5 : 14.8,
+            isPortrait ? 29 / camera.aspect : 34,
+            isPortrait ? 14 : 10,
           )
           desiredLook.set(0, 0, 0.35)
         }
@@ -836,7 +714,7 @@ export default function LudoBoard3D({
       }
 
       // Subtle decaying impact camera shake
-      if (shakeRef.current > 0.005) {
+      if (!reduceMotion && shakeRef.current > 0.005) {
         const mag = shakeRef.current * 0.36
         camera.position.x += (Math.random() - 0.5) * mag
         camera.position.y += (Math.random() - 0.5) * mag * 0.7
@@ -847,7 +725,7 @@ export default function LudoBoard3D({
 
       camera.lookAt(lookTarget)
 
-      renderer.render(scene, camera)
+      if (!document.querySelector('.festival-game')) renderer.render(scene, camera)
     }
 
     animate()

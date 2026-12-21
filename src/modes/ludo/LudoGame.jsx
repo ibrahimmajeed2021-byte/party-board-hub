@@ -53,7 +53,7 @@ import {
   stepHop,
   toggleMuted,
 } from '../../engine/sound'
-import { MINIGAMES } from '../../minigames'
+import { getMinigamePool } from '../../minigames'
 import {
   FINISH_PROGRESS,
   getLegalLudoMoves,
@@ -239,8 +239,7 @@ export default function LudoGame({
   }, [])
 
   const pickNextMinigame = useCallback(() => {
-    const pool = MINIGAMES.filter((m) => m.id !== lastMinigameIdRef.current)
-    const candidates = pool.length > 0 ? pool : MINIGAMES
+    const candidates = getMinigamePool({ mode: 'ludo', excludeId: lastMinigameIdRef.current })
     const picked = candidates[Math.floor(Math.random() * candidates.length)]
     lastMinigameIdRef.current = picked.id
     return picked
@@ -1873,7 +1872,9 @@ export default function LudoGame({
             </span>
           </div>
 
-          <div className="board-legend" aria-label="Space legend">
+          <details className="game-key">
+            <summary>Space guide</summary>
+            <div className="board-legend" aria-label="Space legend">
             <span className="legend-item legend--ladder">★ Safe</span>
             <span className="legend-item legend--blue">
               <CoinIcon size={12} /> +3
@@ -1902,7 +1903,8 @@ export default function LudoGame({
             <span className="legend-item legend--bowser">
               <BowserIcon size={12} /> Chaos
             </span>
-          </div>
+            </div>
+          </details>
         </section>
 
         <aside className="hud-column">

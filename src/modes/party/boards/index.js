@@ -8,7 +8,7 @@ import {
   SKYLINE_NODE_MAP,
   SKYLINE_SPIRE_NODES,
   STAR_COST,
-} from './skylineSpire'
+} from './skylineSpire.js'
 import {
   DISCOUNTED_STAR_COST,
   getNextOptionsForNode as getTidepoolNextOptions,
@@ -17,7 +17,7 @@ import {
   shortestDistanceToNode as tidepoolShortestDist,
   TIDEPOOL_ATOLL_NODES,
   TIDEPOOL_NODE_MAP,
-} from './tidepoolAtoll'
+} from './tidepoolAtoll.js'
 import {
   getCabooseKnockbackNode,
   getCarLabel,
@@ -27,7 +27,7 @@ import {
   pickNextStarNode as pickGildedStar,
   shiftNodeByCar,
   shortestDistanceToNode as gildedShortestDist,
-} from './gildedExpress'
+} from './gildedExpress.js'
 
 export {
   determinePartyMatchup,

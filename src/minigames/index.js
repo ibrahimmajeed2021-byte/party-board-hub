@@ -1,3 +1,5 @@
+import { artUrl } from '../art'
+import { RingRush, SnapShore } from './IslandGames'
 import ChargeRace from './ChargeRace'
 import CoinHeist from './CoinHeist'
 import CoinRain from './CoinRain'
@@ -21,7 +23,7 @@ export const MINIGAMES = [
     category: 'ffa',
     pack: 'action',
     tagline:
-      'Wait for green, then slam the 3D arcade pad or hit Space first. False starts disqualify!',
+      'Tap the pad to arm it. Wait for green, then tap or press Space. An early hit is a false start.',
     component: ReactionFlash,
   },
   {
@@ -31,7 +33,7 @@ export const MINIGAMES = [
     category: 'ffa',
     pack: 'action',
     tagline:
-      '8-second sprint! Tap or mash Space to race your marker down the 3D track.',
+      'Tap or press Space as fast as you can for eight seconds.',
     component: ChargeRace,
   },
   {
@@ -41,7 +43,7 @@ export const MINIGAMES = [
     category: 'ffa',
     pack: 'family',
     tagline:
-      'Watch the tile flip pattern on the 3×3 bevelled board, then repeat it cleanly.',
+      'Watch the tiles light up. Repeat the pattern in the order shown on the next screen.',
     component: MemoryGrid,
   },
   {
@@ -51,7 +53,7 @@ export const MINIGAMES = [
     category: 'ffa',
     pack: 'action',
     tagline:
-      '10-second 3×3 reflex board! Tap raised green targets (+1) and dodge red bombs (-1).',
+      'Tap green targets for a point. Hitting a red bomb costs a point. You have ten seconds.',
     component: TargetPop,
   },
   {
@@ -81,7 +83,7 @@ export const MINIGAMES = [
     category: 'ffa',
     pack: 'family',
     tagline:
-      '10-second 3D 4-lane catcher! Move your catcher bar (tap or 1–4) for gold coins and dodge bombs.',
+      'Tap a lane or use keys 1–4. Catch gold coins and dodge bombs for ten seconds.',
     component: CoinRain,
   },
   {
@@ -101,7 +103,7 @@ export const MINIGAMES = [
     category: 'ffa',
     pack: 'family',
     tagline:
-      '5-round Stroop challenge! Tap the INK colour (or 1–4) and ignore the printed word.',
+      'Choose the ink colour, even when the word says something else. Tap or use keys 1–4.',
     component: ColorMatch,
   },
   {
@@ -141,7 +143,7 @@ export const MINIGAMES = [
     category: '1v3',
     pack: 'action',
     tagline:
-      '10s 3×3 survival! Solo sweeps the crimson spotlight to tag all 3 runners; Trio dodges until 0s.',
+      'The solo player has ten seconds to catch three runners in the spotlight. Tap a square to move.',
     component: SpotlightDodge,
   },
   {
@@ -151,39 +153,31 @@ export const MINIGAMES = [
     category: '1v3',
     pack: 'pro',
     tagline:
-      '10s 4-lane vault scramble! Solo snatches gold chests while the Trio slams lane shields to block.',
+      'The solo player taps lanes to grab chests. The other team shields the lanes for ten seconds.',
     component: CoinHeist,
   },
-]
+  {
+    id: 'ringRush', name: 'Ring Rush', shortName: 'Rings', category: 'ffa', pack: 'action',
+    tagline: 'Tap a lane or press 1–3 to fly through each gold ring. Catch three in a row for bonus points!',
+    component: RingRush,
+  },
+  {
+    id: 'snapShore', name: 'Snap Shore', shortName: 'Snap', category: 'ffa', pack: 'family',
+    tagline: 'Tap the orange crab before it dives. Avoid the purple decoy! Use the number keys or tap a pool.',
+    component: SnapShore,
+  },
+].map((game, index) => ({ ...game, art: index }))
+
+export function cover(game) {
+  return artUrl('arcade/' + game.art)
+}
 
 export function getMinigamePool({
-  mode = 'party',
-  category = 'ffa',
-  pack = 'all',
-  excludeId = null,
+  mode = 'party', category = 'ffa', pack = 'all', excludeId = null,
 } = {}) {
-  let pool = [...MINIGAMES]
-
-  if (mode === 'party' && pack && pack !== 'all') {
-    const byPack = pool.filter((m) => m.pack === pack)
-    if (byPack.length > 0) pool = byPack
-  }
-
-  if (mode === 'party' && category && category !== 'ffa') {
-    const byCategory = pool.filter((m) => m.category === category)
-    if (byCategory.length > 0) {
-      pool = byCategory
-    }
-    // Graceful fallback to FFA pool if team-specific minigame pool is empty
-  } else {
-    const ffaPool = pool.filter((m) => m.category === 'ffa')
-    if (ffaPool.length > 0) pool = ffaPool
-  }
-
-  if (excludeId && pool.length > 1) {
-    const filtered = pool.filter((m) => m.id !== excludeId)
-    if (filtered.length > 0) pool = filtered
-  }
-
-  return pool
+  const format = mode === 'party' ? category : 'ffa'
+  const compatible = MINIGAMES.filter(m => m.category === format)
+  const preferred = compatible.filter(m => mode === 'party' && m.pack === pack)
+  const pool = preferred.length ? preferred : compatible
+  return pool.length > 1 ? pool.filter(m => m.id !== excludeId) : pool
 }

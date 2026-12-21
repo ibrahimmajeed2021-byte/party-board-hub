@@ -18,7 +18,7 @@ export const SKYLINE_SPIRE_NODES = [
     type: 'blue',
     isExpressLift: true,
     next: [4, 18],
-    branchLabels: { 4: 'Lower Plaza', 18: 'Express Lift (5🪙)' },
+    branchLabels: { 4: 'Lower Plaza', 18: 'Lift · 5 coins' },
   },
   { id: 4, x: 5.0, y: LOWER_Y, z: 7.0, tier: 'lower', type: 'red', next: [5] },
   { id: 5, x: 7.6, y: LOWER_Y, z: 5.0, tier: 'lower', type: 'item', next: [6] },
@@ -67,13 +67,13 @@ export const SKYLINE_SPIRE_NODES = [
     z: -4.0,
     tier: 'upper',
     type: 'red',
-    next: [24, 15],
-    branchLabels: { 24: 'West Rooftop', 15: 'Drop to Plaza ↓' },
+    next: [24, 12],
+    branchLabels: { 24: 'West Rooftop', 12: 'Drop to Plaza' },
   },
   { id: 24, x: -4.4, y: UPPER_Y, z: -1.8, tier: 'upper', type: 'vs', starSpot: true, next: [25] },
   { id: 25, x: -4.4, y: UPPER_Y, z: 1.4, tier: 'upper', type: 'item', next: [26] },
-  { id: 26, x: -2.4, y: UPPER_Y, z: 3.8, tier: 'upper', type: 'chanceTime', starSpot: true, next: [27] },
-  { id: 27, x: -0.2, y: UPPER_Y, z: 1.2, tier: 'upper', type: 'bowser', next: [12] },
+  { id: 26, x: -2.4, y: UPPER_Y, z: 3.8, tier: 'upper', type: 'chanceTime', starSpot: true, next: [27, 1], branchLabels: { 27: 'Sky loop', 1: 'Garden slide' } },
+  { id: 27, x: -0.2, y: UPPER_Y, z: 1.2, tier: 'upper', type: 'bowser', next: [18] },
 ]
 
 export const SKYLINE_NODE_MAP = Object.fromEntries(
@@ -140,7 +140,7 @@ export function determinePartyMatchup(players) {
   const good = players.filter((p) => p.alignment !== 'bad')
   const bad = players.filter((p) => p.alignment === 'bad')
 
-  if (good.length === 0 || bad.length === 0) {
+  if (players.length !== 4 || good.length === 0 || bad.length === 0) {
     return {
       category: 'ffa',
       label: players.length === 4 ? '4P VS' : `${players.length}P VS`,
@@ -151,7 +151,7 @@ export function determinePartyMatchup(players) {
   if (good.length === bad.length) {
     return {
       category: '2v2',
-      label: good.length === 1 ? '1v1' : '2v2',
+      label: '2v2',
       teams: { good, bad },
     }
   }

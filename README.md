@@ -1,6 +1,6 @@
 # Party Board Hub
 
-A local multiplayer tabletop party game with three modes: Party Mode, Snakes & Ladders, and Ludo Party. Supports 2–4 human or CPU players. Built with React, Vite and Three.js.
+A local multiplayer tabletop game combining Party Mode, Snakes & Ladders and Ludo Party. Supports 2–4 human or CPU players. Built with React, Vite and Three.js.
 
 ## Run locally
 ```sh
@@ -20,14 +20,15 @@ The `dist` directory is the static build, including the Surge SPA fallback. Use 
 ### iPhone / iPad
 Open the deployed HTTPS game in Safari, then use Share → Add to Home Screen. The manifested standalone experience can hide Safari's address and tab bars. On browsers with the Fullscreen API, the in-game fullscreen control requests native fullscreen; otherwise it expands the game inside the available browser viewport. The operating system controls browser chrome and orientation. There is no offline service worker in this milestone.
 
-## M7.0 — mobile-first lobby
-- New responsive original key-art launcher and separate match setup flow, with direct mode selection, accessible selected states, larger touch buttons and safe-area spacing.
-- Every M6.2.2 match configuration retained: board, ruleset, turns, minigame pack, bonus stars, theme, 2–4 players, names, colours, human/CPU types and CPU difficulty.
-- Fullscreen follows the user from launcher into a game; legacy Snakes/Ludo HUD alignment improved in landscape.
-- Lazy-load all three game modes; 3D code no longer blocks the initial launcher.
-- A recoverable renderer error screen replaces the blank page on unsupported WebGL browsers.
-- Original image-generated diorama key art and derived launcher icons; the key art is illustrative, not an in-game screenshot.
-- Board rules, CPU strategy, economy, minigames and board rendering logic are unchanged.
+## M8.0 • Boardwalk
+
+The lobby opens on the three modes. In Party Mode, select Boards, Players or Rules and use Start match. Quick start uses the configured seat order. Roll for order randomises the order through a dice ceremony. Pro Rules keeps its item draft in both flows. The five-turn option uses the last two rounds for late-game shop items and same-space duels.
+
+Choose Map on a human turn to see the current route to a star. The map checks tide, surge and the lift fare. It cannot predict a rival, a new star or future purchases. On Mac use C for camera, Space for dice, and Escape to dismiss the map or item bag. The arcade offers solo practice against CPUs. Ring Rush and Snap Shore also work with local pass-and-play in a match.
+
+Run `npm run portable` to write a standalone desktop file at `dist/PartyBoardHub-M8.0.html`. Run `npm run build` separately for the normal split web deployment. Building the web deployment clears dist first. The portable build includes the game assets and licences. It still needs a WebGL 2 capable browser for the boards.
+
+See [Design and handoff](M8-HANDOFF.md) for the gameplay rationale, sources and test boundaries.
 
 ## Architecture
 - `src/App.jsx` — screen lifecycle, lazy game imports, recoverable error boundary.
@@ -41,6 +42,7 @@ Open the deployed HTTPS game in Safari, then use Share → Add to Home Screen. T
 ```sh
 npm run build
 npm run lint
+npm test
 ```
 
 Optional repeatable browser smoke test:
@@ -53,6 +55,3 @@ python -m playwright install chromium
 PBH_URL=http://127.0.0.1:5173/ python scripts/smoke-mobile.py
 ```
 To skip the graphics startup tests on a machine without a working software WebGL renderer, set `PBH_SKIP_WEBGL=1`. To use an available Chromium executable, set `PBH_CHROMIUM`. To save screenshots, set `PBH_SCREENSHOTS` to an output directory. The suite covers mobile portrait/landscape and desktop menus, configuration persistence, WebGL failure recovery, and fullscreen continuity into all three game modes. Real iOS Safari, hardware frame rate, long matches and balance still require physical playtesting.
-
-## Next milestone
-M7.1: upgrade the in-game board art, lighting, environmental detail and camera composition using original assets while preserving existing gameplay. Prioritise 852×393-class landscape screens and test real iPhones/iPads before claiming console-quality polish.

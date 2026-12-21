@@ -49,7 +49,7 @@ export const TIDEPOOL_ATOLL_NODES = [
   // ===== CENTRAL LAGOON SHOAL SHORTCUTS (Nodes 19..26, Low Tide Paths) =====
   { id: 19, x: -3.0, y: SHOAL_Y, z: 2.2, zone: 'shoal', isLagoonTile: true, type: 'blue', next: [15] },
   { id: 20, x: -1.2, y: SHOAL_Y, z: 4.8, zone: 'shoal', isLagoonTile: true, type: 'blue', next: [21] },
-  { id: 21, x: -0.4, y: SHOAL_Y, z: 1.8, zone: 'shoal', isLagoonTile: true, type: 'lucky', starSpot: true, next: [22] },
+  { id: 21, x: -0.4, y: SHOAL_Y, z: 1.8, zone: 'shoal', isLagoonTile: true, type: 'lucky', starSpot: true, next: [22, 26], branchLabels: { 22: 'North reef', 26: 'Battle cove' } },
   {
     id: 22,
     x: 0.2,

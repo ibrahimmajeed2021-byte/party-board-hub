@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MINIGAME_PAYOUTS } from '../config/economy'
 import { coinGain, diceLand, diceTick, specialSpace } from '../engine/sound'
-import { getMinigamePool } from '../minigames'
+import { getMinigamePool, cover } from '../minigames'
 import { CoinIcon, CrownIcon, TrophyIcon } from './Icons'
 
 const WHEEL_PALETTE = [
@@ -38,7 +38,6 @@ function buildWheelSlices(games) {
     endDeg: (idx + 1) * span,
     midDeg: (idx + 0.5) * span,
     fill: WHEEL_PALETTE[idx % WHEEL_PALETTE.length],
-    label: game.shortName || game.name.slice(0, 9),
   }))
 }
 
@@ -53,6 +52,7 @@ function getSliceIndexAtTop(slices, rotationDeg) {
 }
 
 export default function MinigameHost({
+  arcade = false,
   round,
   players,
   minigame = null,
@@ -66,7 +66,7 @@ export default function MinigameHost({
   allyName = null,
   onComplete,
 }) {
-  const [stage, setStage] = useState('splash') // splash | roulette | vote | intro | playing | podium
+  const [stage, setStage] = useState(arcade ? 'intro' : 'splash') // splash | roulette | vote | intro | playing | podium
   const [wheelPhase, setWheelPhase] = useState('spinning') // spinning | decelerating | locked
   const [pointerTick, setPointerTick] = useState(false)
   const [selectedGame, setSelectedGame] = useState(minigame)
@@ -117,11 +117,11 @@ export default function MinigameHost({
     if (stage !== 'splash') return undefined
     specialSpace()
     const t = setTimeout(
-      () => setStage(ruleset === 'pro' ? 'vote' : 'roulette'),
+      () => setStage(wheelGames.length === 1 ? 'intro' : ruleset === 'pro' ? 'vote' : 'roulette'),
       1050,
     )
     return () => clearTimeout(t)
-  }, [stage, ruleset])
+  }, [stage, ruleset, wheelGames.length])
 
   // Pro Rules 3-Game Vote: auto-cast CPU votes & resolve once all humans vote
   useEffect(() => {
@@ -154,15 +154,15 @@ export default function MinigameHost({
       diceLand()
     }, 320)
 
-    const introTimer = setTimeout(() => {
-      setStage('intro')
-    }, 1150)
-
-    return () => {
-      clearTimeout(lockTimer)
-      clearTimeout(introTimer)
-    }
+    return () => clearTimeout(lockTimer)
   }, [stage, voteLockedGameId, voteGames, nextHumanVoter, votesByPlayer, players])
+
+  // The vote lock changes state and cleans up the tally timer.
+  useEffect(() => {
+    if (stage !== 'vote' || !voteLockedGameId) return
+    const id = setTimeout(() => setStage('intro'), 820)
+    return () => clearTimeout(id)
+  }, [stage, voteLockedGameId])
 
   // Stage 2: Smooth RAF Minigame Roulette Wheel
   useEffect(() => {
@@ -374,8 +374,8 @@ export default function MinigameHost({
     for (const row of podium) {
       payoutMap[row.playerId] = row.coins
     }
-    onComplete(payoutMap, podium, selectedGame)
-  }, [podium, selectedGame, onComplete])
+    onComplete(payoutMap, podium, activeGame)
+  }, [podium, activeGame, onComplete])
 
   // Auto-continue podium for all-CPU matches
   useEffect(() => {
@@ -393,7 +393,7 @@ export default function MinigameHost({
   const fourth = podium[3]
   const podiumOrder = [second, first, third].filter(Boolean)
 
-  const matchupLabel = allyName
+  const matchupLabel = arcade && activeCategory !== 'ffa' ? activeCategory : allyName
     ? `ALLY SHOWDOWN · ${allyName.toUpperCase()}`
     : potCoins
       ? `VS BATTLE · POT ${potCoins} COINS`
@@ -405,7 +405,7 @@ export default function MinigameHost({
 
   return (
     <div
-      className="modal-backdrop"
+      className="modal-backdrop festival-game" data-stage={stage}
       role="dialog"
       aria-modal="true"
       aria-label="Round Minigame"
@@ -430,13 +430,14 @@ export default function MinigameHost({
           <div className="modal-header">
             <span className="modal-badge modal-badge--minigame">
               <TrophyIcon size={14} />
-              <span>Round {round} · {matchupLabel}</span>
+              <span>{arcade ? 'Arcade' : 'Round ' + round} · {matchupLabel}</span>
             </span>
+            {arcade && <button className="exit-arcade" onClick={() => onComplete()}>← Arcade</button>}
             <span className="mg-name-pill">
               {stage === 'roulette'
                 ? 'Selecting...'
                 : stage === 'vote'
-                  ? '3-Game Vote'
+                  ? 'Vote'
                   : activeGame.name}
             </span>
           </div>
@@ -482,7 +483,7 @@ export default function MinigameHost({
                       }}
                     >
                       <strong>{g.name}</strong>
-                      <span>{g.description}</span>
+                      <img src={cover(g)} width="76" height="76" alt=""/>
                       <div className="pro-vote-dots">
                         {voters.map((v) => (
                           <span
@@ -558,18 +559,9 @@ export default function MinigameHost({
                             stroke={isWinner ? '#F5B82E' : '#111318'}
                             strokeWidth={isWinner ? '3' : '2'}
                           />
-                          <text
-                            x={textPos.x}
-                            y={textPos.y}
-                            fill="#F8FAFC"
-                            fontSize="11"
-                            fontWeight="800"
-                            textAnchor="middle"
-                            dominantBaseline="middle"
-                            transform={`rotate(${s.midDeg}, ${textPos.x}, ${textPos.y})`}
-                          >
-                            {s.label}
-                          </text>
+                          <title>{s.game.name}</title>
+                          <rect x={textPos.x - 19} y={textPos.y - 19} width="38" height="38" fill="white" rx="6"/>
+                          <image href={cover(s.game)} x={textPos.x - 17} y={textPos.y - 17} width="34" height="34"/>
                         </g>
                       )
                     })}
@@ -602,6 +594,7 @@ export default function MinigameHost({
 
           {stage === 'intro' && (
             <div className="mg-intro">
+              <img className="mg-cover" alt="" src={cover(activeGame)}/>
               <h3 className="mg-title">{activeGame.name}</h3>
               <p className="mg-desc">{activeGame.tagline}</p>
 
@@ -710,7 +703,7 @@ export default function MinigameHost({
                 if (!p4) return null
                 return (
                   <div className="podium-fourth-row">
-                    <span className="standing-rank tabular">#4</span>
+                    <span className="standing-rank tabular">#{fourth.rank}</span>
                     <span
                       className="player-dot"
                       style={{ backgroundColor: p4.color }}
@@ -729,12 +722,13 @@ export default function MinigameHost({
                 )
               })()}
 
+              {arcade && <button className="btn btn-secondary btn-full" onClick={() => setStage('playing')}>Play again</button>}
               <button
                 type="button"
                 className="btn btn-primary btn-full"
                 onClick={handleContinue}
               >
-                Continue to Round {round + 1}
+                {arcade ? 'Back to arcade' : 'Continue'}
               </button>
             </div>
           )}

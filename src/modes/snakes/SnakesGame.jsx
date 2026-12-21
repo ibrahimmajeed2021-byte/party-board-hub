@@ -56,7 +56,7 @@ import {
   stepHop,
   toggleMuted,
 } from '../../engine/sound'
-import { MINIGAMES } from '../../minigames'
+import { getMinigamePool } from '../../minigames'
 import {
   getActiveConnections,
   getTileType,
@@ -213,8 +213,7 @@ export default function SnakesGame({
   }, [])
 
   const pickNextMinigame = useCallback(() => {
-    const pool = MINIGAMES.filter((m) => m.id !== lastMinigameIdRef.current)
-    const candidates = pool.length > 0 ? pool : MINIGAMES
+    const candidates = getMinigamePool({ mode: 'snakes', excludeId: lastMinigameIdRef.current })
     const picked = candidates[Math.floor(Math.random() * candidates.length)]
     lastMinigameIdRef.current = picked.id
     return picked
@@ -1650,7 +1649,9 @@ export default function SnakesGame({
             </span>
           </div>
 
-          <div className="board-legend" aria-label="Space legend">
+          <details className="game-key">
+            <summary>Space guide</summary>
+            <div className="board-legend" aria-label="Space legend">
             <span className="legend-item legend--ladder">
               <LadderIcon size={12} /> Ladder
             </span>
@@ -1684,7 +1685,8 @@ export default function SnakesGame({
             <span className="legend-item legend--bowser">
               <BowserIcon size={12} /> Chaos
             </span>
-          </div>
+            </div>
+          </details>
         </section>
 
         <aside className="hud-column">

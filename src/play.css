@@ -1,0 +1,1042 @@
+@import './components/lobby.css';
+:root {
+  --display: 'Lilita One', system-ui, sans-serif;
+}
+body,
+button,
+.app-shell {
+  font-family: 'Nunito Variable', sans-serif;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 4px solid #ffdf34;
+  outline-offset: 3px;
+}
+
+:root {
+  --navy: #112b62;
+  --left: max(10px, env(safe-area-inset-left));
+  --right: max(10px, env(safe-area-inset-right));
+  --top: max(7px, env(safe-area-inset-top));
+  --foot: max(12px, env(safe-area-inset-bottom));
+}
+html .app-shell:has(.party-console-screen) {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  height: 100dvh;
+}
+html .party-console-screen :is(.board-stage, .party-console-body) {
+  perspective: none;
+  transform: none;
+}
+html .party-console-screen .board-3d-frame--full {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  z-index: 1;
+}
+html .app-shell .party-topbar {
+  position: fixed;
+  inset: var(--top) var(--right) auto var(--left);
+  z-index: 55;
+  background: none;
+  flex-wrap: nowrap;
+  padding: 0;
+  gap: 6px;
+  border: 0;
+  box-shadow: none;
+  justify-content: space-between;
+}
+html .app-shell .game-topbar :is(.topbar-left, .topbar-right) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  width: auto;
+  justify-content: initial;
+}
+html .app-shell .game-topbar .btn,
+.exit-arcade {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 900;
+  padding: 8px 12px;
+  background: #163677;
+  color: white;
+  border: 2px solid white;
+  border-radius: 22px;
+  box-shadow: 0 3px #07174669;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+html .game-topbar .btn svg {
+  width: 19px;
+  height: 19px;
+}
+html
+  .app-shell
+  .game-topbar
+  :is(
+    .star-loc-pill,
+    .round-pill,
+    .turn-pill,
+    .topbar-title,
+    .status-badge,
+    .slanted-dist-pill
+  ) {
+  border: 2px solid white;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+  border-radius: 50px;
+  background: var(--navy);
+  padding: 6px 10px;
+  white-space: nowrap;
+  text-shadow: none;
+  box-shadow: 0 3px #07174655;
+}
+html .app-shell .game-topbar :is(.round-pill, .slanted-dist-pill) {
+  background: #ffdc45;
+  color: #281c49;
+  transform: none;
+}
+html .app-shell .slanted-dist-pill > * {
+  transform: none;
+}
+html .app-shell .game-topbar .status-badge {
+  background: #136963;
+}
+html
+  .app-shell
+  .party-console-screen:is([data-phase='intro'], [data-phase='turnOrder'])
+  :is(.slanted-dist-pill, .star-loc-pill, .round-pill, .status-badge, .bottom-player-strip),
+html
+  .app-shell
+  .party-console-screen:is([data-phase='map'], [data-phase='starReveal'])
+  .bottom-player-strip {
+  display: none;
+}
+html
+  .app-shell
+  .party-console-screen
+  :is(
+    .jamboree-host-card,
+    .jamboree-order-card,
+    .junction-floating-bar,
+    .map-view-floating-bar,
+    .party-turn-dock
+  ) {
+  position: fixed;
+  left: 50%;
+  bottom: var(--foot);
+  transform: translateX(-50%);
+  z-index: 59;
+  width: max-content;
+  max-width: calc(100vw - var(--left) - var(--right));
+  max-height: calc(100dvh - var(--top) - var(--foot) - 53px);
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 24px;
+  border: 3px solid #fff;
+  color: #fff;
+  background: linear-gradient(150deg, #25549b, #111e59);
+  box-shadow: 0 5px 0 #10194188;
+}
+html .app-shell .party-console-screen :is(.jamboree-host-card, .jamboree-order-card) {
+  width: min(500px, 92vw);
+  padding: 18px;
+  animation: none;
+}
+html .app-shell .party-console-screen .jamboree-host-card:has(.board-welcome) {
+  background: #102764f5;
+  padding: clamp(14px, 2vw, 26px);
+}
+.board-welcome {
+  width: 100%;
+  display: grid;
+  gap: clamp(9px, 1.7vh, 20px);
+}
+.board-welcome h2,
+.app-shell .jamboree-host-title {
+  color: white;
+  font: 400 clamp(26px, 3.75vw, 55px)/1 var(--display);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+.board-kicker {
+  font-weight: 950;
+  color: #ffe769;
+  font-size: clamp(14px, 1.5vw, 20px);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.board-welcome p,
+.app-shell .jamboree-host-body {
+  font-size: clamp(16px, 1.5vw, 21px);
+  color: #f7faff;
+  line-height: 1.3;
+  font-weight: 750;
+  margin: 0;
+}
+.board-welcome .jamboree-host-actions {
+  display: flex;
+  flex-wrap: nowrap;
+}
+.board-welcome .jamboree-host-actions button {
+  flex: 1 0 auto;
+}
+html .app-shell .btn-primary,
+html .app-shell .btn-secondary {
+  min-height: 44px;
+  font-size: 16px;
+  padding: 9px 14px;
+  font-weight: 900;
+  border-radius: 18px;
+}
+html .app-shell .btn-primary {
+  color: #251946;
+  background: linear-gradient(#ffec78, #ffc332);
+  border: 2px solid white;
+  box-shadow: 0 4px #d06b21;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 20px;
+}
+html .app-shell .btn-secondary {
+  background: white;
+  border-color: #cbdeff;
+  color: #122957;
+  box-shadow: 0 3px #80aad7;
+}
+html .app-shell .btn-primary:active {
+  transform: translateY(2px);
+}
+html .app-shell .party-console-screen .party-turn-dock {
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+  padding: 0;
+  border: none;
+  gap: 9px;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+html .party-console-screen .party-turn-dock .party-dock-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 17px;
+  min-height: 50px;
+  border-radius: 36px;
+  font: 400 clamp(18px, 2vw, 28px)/1 var(--display);
+  white-space: nowrap;
+  border: 3px solid white;
+  box-shadow: 0 4px #0b155290;
+  gap: 7px;
+  margin: 0;
+  min-width: 0;
+  width: auto;
+  max-width: none;
+}
+html .party-console-screen .party-turn-dock .party-dock-btn:not(.btn-primary) {
+  background: #193877;
+  color: white;
+  opacity: 1;
+}
+html .party-console-screen .party-turn-dock .party-dock-btn.is-empty {
+  background: #425077;
+  color: #e6e8ff;
+}
+html .party-console-screen .party-turn-dock .party-dock-btn--roll {
+  order: -1;
+  font-size: clamp(23px, 2.8vw, 36px);
+  background: linear-gradient(#ffec64, #ffb536);
+  box-shadow: 0 4px #c06016;
+}
+html .party-dock-btn svg {
+  width: 23px;
+  height: 23px;
+}
+html .party-dock-btn .turn-action-count {
+  font-size: 14px;
+  background: none;
+  color: white;
+  padding: 0;
+  font-style: normal;
+}
+html .app-shell .party-console-screen .bottom-player-strip {
+  position: fixed;
+  inset: calc(var(--top) + 56px) var(--right) auto var(--left);
+  width: auto;
+  margin: 0;
+  z-index: 54;
+  transform: none;
+  display: grid;
+  grid-template-columns: repeat(2, clamp(143px, 19vw, 224px));
+  justify-content: space-between;
+  gap: 10px;
+}
+html .app-shell .strip-player-slot {
+  border: 2px solid white;
+  border-left: 8px solid var(--player-accent);
+  background: #122b68f2;
+  color: white;
+  border-radius: 16px;
+  padding: 7px 9px;
+  gap: 4px;
+  box-shadow: 0 4px #0c154955;
+  pointer-events: none;
+}
+html .app-shell .strip-player-slot.is-active {
+  transform: none;
+  outline: 3px solid #ffdc39;
+  background: #214589;
+}
+html .app-shell .strip-player-name {
+  color: white;
+  font-size: clamp(14px, 1.5vw, 19px);
+}
+html .app-shell .strip-slot-counts :is(.hud-star-pill, .hud-coin-pill) {
+  padding: 2px 6px;
+  font-size: 15px;
+  line-height: 1.05;
+  color: #162459;
+  background: white;
+  border: none;
+}
+.strip-item-pip:not(.has-item) {
+  display: none;
+}
+html .app-shell .party-console-screen .party-toast-pill {
+  position: fixed;
+  z-index: 53;
+  top: calc(var(--top) + 52px);
+  left: 50%;
+  max-width: 48vw;
+  transform: translateX(-50%);
+  color: white;
+  border: 2px solid white;
+  border-radius: 32px;
+  background: #102664ee;
+  padding: 7px 14px;
+  font-size: 15px;
+  text-align: center;
+}
+html .app-shell .party-toast-text {
+  color: white;
+  font-weight: 850;
+}
+html
+  .app-shell
+  .party-console-screen:is([data-phase='map'], [data-phase='junction'], [data-phase='ready'])
+  .party-toast-pill {
+  display: none;
+}
+html .app-shell .junction-floating-bar .junction-title,
+html .app-shell .map-view-meta {
+  color: white;
+  font-size: 16px;
+}
+html .app-shell .junction-floating-bar .junction-opt-btn {
+  display: grid;
+  gap: 3px;
+  height: auto;
+  font-size: 19px;
+}
+html .junction-opt-btn .junction-dist {
+  color: #352253;
+  font:
+    900 14px 'Nunito Variable',
+    sans-serif;
+}
+html .dice-overlay-backdrop {
+  background: radial-gradient(ellipse, #1b458285, #08143ac9);
+}
+html .dice-overlay-backdrop .dice-prompt {
+  font: 400 clamp(20px, 3vw, 35px)/1.1 var(--display);
+  color: white;
+  text-shadow: 0 3px 4px #081831;
+  opacity: 1;
+}
+html .app-shell .modal-backdrop,
+html .app-shell .dice-overlay-backdrop {
+  z-index: 100;
+  padding: var(--top) var(--right) var(--foot) var(--left);
+}
+html .app-shell .modal-card {
+  border: 3px solid white;
+  border-radius: 26px;
+  background: linear-gradient(165deg, #fff, #e0efff);
+  color: #112556;
+  box-shadow:
+    0 6px 0 #173777,
+    0 16px 42px #071b4a77;
+  max-height: calc(100dvh - var(--top) - var(--foot) - 6px);
+  max-width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+html .app-shell .festival-game {
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(#0c1a5380, #223d85ae),
+    url('/worlds/candy.webp') center/cover;
+}
+html .festival-game .modal-card--minigame {
+  width: min(680px, 100%);
+  max-width: 100%;
+  padding: clamp(11px, 2vh, 20px);
+}
+html .festival-game .modal-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  flex-wrap: nowrap;
+}
+.festival-game .mg-cover {
+  width: min(220px, 26vh);
+  aspect-ratio: 1;
+  border: 4px solid white;
+  border-radius: 24%;
+  box-shadow: 0 4px 0 #4462a7;
+}
+.festival-game .mg-title {
+  color: var(--navy);
+  font: 400 clamp(27px, 3.4vw, 48px)/1 var(--display);
+  margin: 0;
+}
+.festival-game .mg-desc {
+  color: #152659;
+  font-size: clamp(16px, 1.65vw, 20px);
+  line-height: 1.25;
+}
+.festival-game .mg-name-pill,
+.festival-game .mg-payout-chip {
+  font-weight: 900;
+  font-size: 15px;
+}
+.festival-game .mg-intro,
+.festival-game .mg-podium {
+  gap: 12px;
+}
+.festival-game .mg-turn-banner {
+  font-size: 16px;
+  color: #14235b;
+}
+.festival-game .pro-vote-card img {
+  border-radius: 18px;
+}
+.festival-game .mg-intro .btn-primary {
+  font-size: 23px;
+}
+.festival-game .roulette-stage {
+  width: min(270px, 53dvh);
+  height: min(270px, 53dvh);
+  margin: auto;
+}
+.festival-game .roulette-wheel-wrap {
+  width: 100%;
+  height: 100%;
+}
+.festival-game .mg-stage {
+  gap: 10px;
+}
+html .app-shell .game-page .action-panel {
+  background: linear-gradient(160deg, #fcffff, #d9ebff);
+  border: 3px solid white;
+  box-shadow: 0 4px #134183;
+  border-radius: 21px;
+}
+html .app-shell .game-page .btn-roll {
+  font: 400 23px var(--display);
+}
+.app-shell .turn-status-name {
+  font-weight: 950;
+}
+@media (min-aspect-ratio: 5/4) {
+  html .app-shell .party-console-screen[data-phase='intro'] .jamboree-host-card {
+    left: var(--left);
+    bottom: 48%;
+    transform: translateY(50%);
+    width: clamp(285px, 34vw, 480px);
+    max-height: calc(92dvh - 70px);
+  }
+}
+@media (max-width: 1020px) {
+  html
+    .app-shell
+    .party-topbar
+    .status-badge:not(.status-badge--high-tide, .status-badge--low-tide) {
+    display: none;
+  }
+  html .app-shell .party-topbar .btn[title^='Toggle camera'] span {
+    display: none;
+  }
+  html .app-shell .party-topbar .star-loc-pill {
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) {
+  html .app-shell .party-topbar :is(.star-loc-pill, .status-badge) {
+    display: none;
+  }
+  html .app-shell .game-topbar .btn {
+    padding: 6px 9px;
+    font-size: 14px;
+  }
+  html .app-shell .game-topbar .topbar-title > :not(.round-pill) {
+    display: none;
+  }
+  html .app-shell .game-topbar .topbar-title {
+    border: 0;
+    padding: 0;
+  }
+  html .app-shell .game-topbar .turn-pill {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  html .app-shell .game-topbar :is(.topbar-right, .topbar-left) {
+    gap: 3px;
+  }
+  html .app-shell .party-topbar :is(.round-pill, .slanted-dist-pill) {
+    font-size: 13px;
+    padding: 5px;
+  }
+  html .app-shell .party-topbar .slanted-dist-pill {
+    position: fixed;
+    top: calc(var(--top) + 227px);
+    left: var(--left);
+  }
+  html .app-shell .party-console-screen .party-toast-pill {
+    top: auto;
+    bottom: calc(var(--foot) + 65px);
+    max-width: 95vw;
+    width: max-content;
+  }
+  html .party-console-screen .party-turn-dock .party-dock-btn {
+    gap: 4px;
+    padding: 9px 10px;
+    font-size: 18px;
+  }
+  html .party-console-screen .party-turn-dock .party-dock-btn svg {
+    display: none;
+  }
+  html .app-shell .party-console-screen .bottom-player-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .festival-game .mg-name-pill {
+    display: none;
+  }
+  html .festival-game .modal-header {
+    justify-content: space-between;
+  }
+  html.board-fullscreen .app-shell .game-page .hud-column {
+    max-height: 34dvh;
+    bottom: var(--foot);
+    width: calc(100vw - var(--left) - var(--right));
+  }
+  html.board-fullscreen .app-shell .game-page .board-legend {
+    display: none;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  html .app-shell .party-console-screen[data-phase='intro'] .jamboree-host-card {
+    bottom: 44%;
+    max-height: calc(100dvh - 74px);
+  }
+  html .app-shell .board-welcome .btn {
+    font-size: 16px;
+    padding: 6px 9px;
+    min-height: 44px;
+  }
+  html .app-shell .board-welcome .btn-primary {
+    font-size: 19px;
+  }
+  html .app-shell .strip-player-slot {
+    padding: 5px 6px;
+  }
+  .strip-slot-main {
+    gap: 3px;
+  }
+  html .app-shell .party-console-screen .party-toast-pill {
+    font-size: 14px;
+    padding: 5px 10px;
+  }
+  .festival-game[data-stage='intro'] .mg-intro {
+    display: grid;
+    grid-template-columns: minmax(122px, 32%) 1fr;
+    align-items: center;
+    gap: 9px 18px;
+  }
+  .festival-game .mg-cover {
+    grid-row: 1 / 5;
+    width: min(100%, 49dvh);
+    justify-self: center;
+  }
+  .festival-game .mg-title {
+    font-size: 27px;
+  }
+  .festival-game .mg-desc {
+    font-size: 16px;
+    margin: 0;
+  }
+  .festival-game .mg-payout-strip {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .festival-game .mg-payout-chip {
+    font-size: 14px;
+    padding: 3px 6px;
+  }
+  .festival-game .mg-stage {
+    gap: 6px;
+  }
+  .festival-game .mg-podium {
+    display: grid;
+    grid-template-columns: 1fr 155px;
+    align-items: center;
+    gap: 9px;
+  }
+  .festival-game .mg-podium .mg-title {
+    display: none;
+  }
+  .festival-game .podium-stage {
+    grid-row: 1/4;
+    margin-top: 10px;
+  }
+  .festival-game .podium-fourth-row {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    margin: 0;
+  }
+  .festival-game .podium-block {
+    max-height: 72px;
+  }
+  .festival-game .podium-avatar {
+    width: 35px;
+    height: 35px;
+  }
+  .festival-game .podium-avatar-wrap {
+    height: 40px;
+  }
+  .festival-game .mg-podium .btn {
+    padding: 6px 9px;
+  }
+  html .app-shell .game-page .preroll-items:has(.preroll-empty) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell * {
+    transition-duration: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .app-shell .island-run .beat-line {
+    animation-duration: var(--time) !important;
+  }
+}
+/* Grids share a stage with their instructions in short landscape windows. */
+.festival-game .stroop-grid .stroop-btn {
+  aspect-ratio: auto;
+  min-height: 49px;
+  font-size: 17px;
+  padding: 8px 10px;
+}
+.festival-game .stroop-dot {
+  width: 20px;
+  height: 20px;
+}
+.festival-game .mg-variant-badge,
+.festival-game .mg-turn-badge,
+.festival-game .mg-cpu-chip {
+  color: #132957;
+  background: #e3ecff;
+  font-size: 14px;
+  font-weight: 900;
+}
+.festival-game .memory-cell-num,
+.festival-game .spotlight-num {
+  color: #27386c;
+  font-size: 18px;
+  font-weight: 950;
+}
+.festival-game .mg-hint,
+.festival-game .mg-prompt {
+  color: #293d67;
+  font-size: 15px;
+  font-weight: 800;
+}
+.festival-game .charge-timer {
+  color: #8d3414;
+}
+.festival-game .podium-block {
+  border: 2px solid #82b9f1;
+  border-radius: 14px;
+  background: linear-gradient(#e8fbff, #98dafe);
+}
+.festival-game .podium-col:first-of-type .podium-block {
+  background: linear-gradient(#e9f3ff, #b9c4de);
+}
+.festival-game .podium-col:nth-child(2) .podium-block {
+  background: linear-gradient(#fff2a6, #ffcc37);
+  border-color: #e7911a;
+}
+.festival-game
+  .podium-col
+  :is(.podium-rank, .podium-total, .podium-gain, .podium-score, .podium-name) {
+  color: #132652;
+  font-weight: 900;
+  font-size: 14px;
+}
+.festival-game .podium-col .podium-name {
+  font-size: 16px;
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .festival-game .mg-stage:has(.memory-grid, .pic-rotate-grid, .vault-stage, .stroop-grid) {
+    display: grid;
+    grid-template-columns: 1fr min(43%, calc(100dvh - 115px));
+    column-gap: 16px;
+    justify-items: center;
+    align-items: center;
+  }
+  .festival-game .mg-stage :is(.memory-grid, .pic-rotate-grid, .vault-stage, .stroop-grid) {
+    grid-column: 2;
+    grid-row: 1/6;
+    width: 100%;
+    margin: 0;
+    justify-self: center;
+  }
+  .festival-game .mg-stage .vault-svg {
+    width: 100%;
+    height: auto;
+    max-height: calc(100dvh - 120px);
+  }
+  .festival-game .mg-stage .sync-grid {
+    width: min(100%, calc(126dvh - 188px));
+    max-width: 350px;
+  }
+  .festival-game .mg-stage .coinrain-board {
+    height: clamp(102px, calc(100dvh - 264px), 226px);
+  }
+  .festival-game .mg-stage .stroop-display {
+    padding: 7px 10px;
+  }
+  .festival-game .mg-stage .mg-hud-row {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+  }
+  .festival-game .mg-stage .quick-math-box {
+    padding: 5px 10px;
+    gap: 6px;
+  }
+  .festival-game .mg-stage .quick-math-btn {
+    min-height: 44px;
+    padding: 5px;
+  }
+  .festival-game .mg-stage .mg-hint {
+    line-height: 1.18;
+    margin: 0;
+  }
+  .festival-game .mg-stage .mg-prompt {
+    line-height: 1.22;
+    margin: 0;
+  }
+  .festival-game .mg-stage .charge-header {
+    flex-wrap: wrap;
+  }
+  .festival-game .mg-stage .mg-cpu-ticker,
+  .festival-game .mg-stage .cpu-live-strip {
+    gap: 5px;
+    margin: 0;
+    flex-wrap: wrap;
+  }
+  .festival-game .mg-stage .mg-variant-badge {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+}
+@media (max-height: 360px) and (orientation: landscape) {
+  .festival-game .mg-stage .mg-cpu-ticker,
+  .festival-game .mg-stage .cpu-live-strip {
+    display: none;
+  }
+  .festival-game .mg-stage .stroop-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .festival-game .stroop-grid .stroop-btn {
+    font-size: 14px;
+    padding: 5px;
+    min-height: 44px;
+  }
+  .festival-game .mg-stage .mg-hint {
+    font-size: 13px;
+  }
+  .festival-game .mg-stage .mg-prompt {
+    font-size: 14px;
+  }
+  .festival-game .mg-stage .mg-turn-badge {
+    font-size: 13px;
+  }
+}
+html .app-shell .party-console-screen[data-phase='map'] .map-view-floating-bar {
+  padding: 6px 10px;
+  max-width: 95vw;
+  gap: 10px;
+}
+html .app-shell .map-view-floating-bar .btn {
+  min-height: 44px;
+  padding: 5px 12px;
+  font-size: 18px;
+}
+html .party-dock-btn .turn-action-count {
+  min-width: max-content;
+  min-height: 0;
+  box-shadow: none;
+  border: none;
+}
+.festival-game .mg-cpu-ticker,
+.festival-game .mg-hud-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+}
+.festival-game .mg-cpu-chip,
+.festival-game .mg-turn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 18px;
+}
+.festival-game .stroop-display {
+  background: #142452;
+  text-shadow: 0 1px #040c26;
+}
+.festival-game .mg-variant-badge {
+  border-color: #7596bd;
+}
+/* Keep the two classic modes playable in the available viewport before the
+   user grants native fullscreen, including standalone home-screen launches. */
+html .app-shell:has(.game-page) {
+  padding: 0;
+  max-width: none;
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+}
+html .app-shell .game-page .game-topbar {
+  position: fixed;
+  inset: var(--top) var(--right) auto var(--left);
+  z-index: 56;
+  padding: 0;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+html .app-shell .game-page .board-3d-frame {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  z-index: 40;
+  margin: 0;
+  perspective: none;
+  transform: none;
+}
+html .app-shell .game-page .hud-column {
+  position: fixed;
+  right: var(--right);
+  bottom: var(--foot);
+  width: min(300px, 33vw);
+  max-height: calc(100dvh - var(--top) - var(--foot) - 62px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  z-index: 54;
+  gap: 10px;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+}
+html .app-shell .game-page .hud-column .panel {
+  flex: 0 0 auto;
+  min-width: 0;
+  width: 100%;
+}
+html .app-shell .game-page .toast-bar {
+  position: fixed;
+  top: calc(var(--top) + 52px);
+  left: 42%;
+  transform: translateX(-50%);
+  z-index: 52;
+  max-width: 49vw;
+  padding: 6px 13px;
+  border-radius: 30px;
+  color: #fff;
+  border: 2px solid white;
+  background: #193265;
+  font-size: 15px;
+  font-weight: 850;
+}
+.game-page .camera-hint-pill {
+  display: none;
+}
+.game-key {
+  position: fixed;
+  bottom: var(--foot);
+  left: var(--left);
+  z-index: 55;
+  width: max-content;
+  max-width: 55vw;
+}
+.game-key summary {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 6px 13px;
+  color: white;
+  background: #173577;
+  border: 2px solid white;
+  border-radius: 24px;
+  font-weight: 950;
+  box-shadow: 0 3px #11203d66;
+}
+.game-key[open] summary {
+  margin-bottom: 8px;
+}
+html .app-shell .game-key .board-legend {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 15px;
+  border: 2px solid #dee6ff;
+  padding: 11px;
+  border-radius: 18px;
+  background: white;
+  width: min(340px, 100%);
+  max-width: 100%;
+}
+html .game-key .board-legend .legend-item {
+  color: #142955;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  html .app-shell .game-page .hud-column {
+    width: min(260px, 32vw);
+  }
+  html .app-shell .game-page .toast-bar {
+    left: 34%;
+    font-size: 14px;
+  }
+  .game-key summary {
+    font-size: 14px;
+  }
+}
+@media (max-aspect-ratio: 5/4) {
+  html .app-shell .game-page .hud-column {
+    width: calc(100% - var(--left) - var(--right));
+    max-height: 28dvh;
+  }
+  html .app-shell .game-page .toast-bar {
+    left: 50%;
+    max-width: 92vw;
+  }
+  .game-key {
+    bottom: calc(var(--foot) + 28dvh + 7px);
+    max-width: 85vw;
+  }
+}
+@media (max-width: 410px) {
+  html .app-shell .game-page .topbar-title {
+    display: none;
+  }
+}
+.festival-game .pro-vote-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+}
+.festival-game .pro-vote-card {
+  align-items: center;
+  text-align: center;
+  border-radius: 20px;
+  padding: 9px;
+}
+.festival-game .pro-vote-card strong {
+  font: 400 19px var(--display);
+}
+.festival-game .pro-vote-card img {
+  width: min(115px, 26vh);
+  height: auto;
+  order: -1;
+}
+.festival-game .pro-vote-prompt {
+  font-size: 18px;
+  text-align: center;
+}
+.festival-game .mg-cpu-ticker .mg-cpu-chip {
+  line-height: 1.1;
+  font-size: 13px;
+}
+@media (max-width: 940px) {
+  html .app-shell .game-page .topbar-title > span:not(.round-pill) {
+    max-width: none;
+    font-size: 13px;
+  }
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  html .app-shell .party-topbar .round-pill {
+    font-size: 13px;
+  }
+  html .app-shell .game-page .topbar-title > span:not(.round-pill) {
+    display: none;
+  }
+  html .app-shell .party-console-screen .party-turn-dock {
+    gap: 5px;
+  }
+  html .app-shell .party-turn-dock .party-dock-btn {
+    padding: 8px 12px;
+    font-size: 18px;
+  }
+  html .app-shell .game-page .hud-column {
+    width: min(220px, 35vw);
+  }
+}
+html .app-shell .party-turn-dock .party-dock-btn .turn-action-count {
+  background: #112452;
+  color: white;
+  font:
+    900 14px/1.2 'Nunito Variable',
+    sans-serif;
+  padding: 3px 6px;
+  border-radius: 18px;
+}
+@media (max-width: 370px) {
+  html .app-shell .party-turn-dock .party-dock-btn .turn-action-count {
+    font-size: 12px;
+    padding: 2px;
+  }
+}

@@ -1,3 +1,4 @@
+import { pathToStar, previewBranch } from './boards/guide'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ChanceTimeModal from '../../components/ChanceTimeModal'
 import DiceOverlay from '../../components/DiceOverlay'
@@ -492,7 +493,7 @@ export default function PartyGame({
 
   const activePlayer = players[currentPlayerIdx] || players[0]
   const turnsRemaining = Math.max(1, maxTurns - round + 1)
-  const isHomestretch = turnsRemaining <= 5
+  const isHomestretch = turnsRemaining <= (maxTurns === 5 ? 2 : 5)
   const activeStarCost =
     gimmickState.starDiscountRounds > 0 ? DISCOUNTED_STAR_COST : STAR_COST
   const partyShopItems = useMemo(
@@ -766,7 +767,7 @@ export default function PartyGame({
         if (!mountedRef.current) return
         setCenterBanner(null)
         setPhase('ready')
-      }, 950)
+      }, 680)
       bannerTimersRef.current.push(t)
     },
     [addLog, adjustCoins, board.name, clearBannerTimers, showBanner],
@@ -801,7 +802,7 @@ export default function PartyGame({
       const t = setTimeout(() => {
         if (!mountedRef.current) return
         beginPlayerTurnWithBanner(0, firstPlayerOverride)
-      }, 1150)
+      }, 740)
       bannerTimersRef.current.push(t)
     },
     [beginPlayerTurnWithBanner, board.name, clearBannerTimers, maxTurns],
@@ -834,7 +835,7 @@ export default function PartyGame({
     const remainingTurns = maxTurns - roundRef.current + 1
     if (
       !duelCheckedTurnRef.current &&
-      remainingTurns <= 5 &&
+      remainingTurns <= (maxTurns === 5 ? 2 : 5) &&
       actor &&
       actor.nodeId !== 0 &&
       actor.coins >= 1
@@ -1365,16 +1366,8 @@ export default function PartyGame({
           ),
       )
       const bestOpt = affordableOpts.reduce((best, opt) => {
-        const dOpt = board.shortestDistance(
-          opt,
-          starNodeIdRef.current,
-          gimmickRef.current,
-        )
-        const dBest = board.shortestDistance(
-          best,
-          starNodeIdRef.current,
-          gimmickRef.current,
-        )
+        const dOpt = pathToStar(board, opt, starNodeIdRef.current, gimmickRef.current, player.coins).length || Infinity
+        const dBest = pathToStar(board, best, starNodeIdRef.current, gimmickRef.current, player.coins).length || Infinity
         return dOpt < dBest ? opt : best
       }, affordableOpts[0])
 
@@ -1389,6 +1382,7 @@ export default function PartyGame({
 
     setPendingJunction({
       playerId,
+      stepsLeft,
       fromNodeId: currentNodeId,
       options,
     })
@@ -3011,9 +3005,18 @@ export default function PartyGame({
     return map
   }, [finalStandings])
   const starZoneLabel = board.getZoneLabel(starNodeId)
-  const activeDistToStar = activePlayer
-    ? board.shortestDistance(activePlayer.nodeId, starNodeId, gimmickState)
-    : 0
+  const route = useMemo(() => activePlayer
+    ? pathToStar(board, activePlayer.nodeId, starNodeId, gimmickState, activePlayer.coins)
+    : [], [board, activePlayer, starNodeId, gimmickState])
+  const activeDistToStar = route.length - 1
+  function quickStart() {
+    if (isProRules) {
+      setProDraftIdx(0)
+      setPhase('proDraft')
+    } else {
+      beginRoundWithBanners(1, playersRef.current[0])
+    }
+  }
   const activeOwnedGroups = groupOwnedItems(activePlayer?.items)
   const activeItemCount = activePlayer?.items?.length || 0
   const guideSlides = BOARD_GUIDE_SLIDES[boardId] || BOARD_GUIDE_SLIDES.skylineSpire
@@ -3027,7 +3030,7 @@ export default function PartyGame({
           : cameraMode
 
   return (
-    <div className="game-screen party-console-screen">
+    <div className="game-screen party-console-screen" data-phase={isViewingMap ? "map" : phase}>
       <header className="game-topbar party-topbar">
         <div className="topbar-left">
           <button
@@ -3039,7 +3042,7 @@ export default function PartyGame({
           </button>
           <span className="slanted-dist-pill tabular">
             <StarIcon size={13} />
-            <span>{activeDistToStar} to ★</span>
+            <span>{activeDistToStar < 0 ? 'High tide' : activeDistToStar + ' away'}</span>
           </span>
           <span className="star-loc-pill">
             <span>{starZoneLabel}</span>
@@ -3125,6 +3128,7 @@ export default function PartyGame({
         <div className="board-stage party-stage-full">
           <div className="board-3d-frame board-3d-frame--full">
             <PartyBoard3D
+              route={isViewingMap || phase === 'junction' ? route : null}
               boardId={boardId}
               players={players}
               activePlayerId={activePlayer?.id}
@@ -3163,39 +3167,19 @@ export default function PartyGame({
           {/* Panoramic Intro & First-Time Board Gimmick Guide */}
           {phase === 'intro' && (
             <div className="jamboree-host-card" role="dialog" aria-label={`${board.name} Welcome`}>
-              <div className="jamboree-host-badge">
-                <StarIcon size={14} />
-                <span>Party Host · {board.name}</span>
-              </div>
-
               {introStep === 'welcome' ? (
-                <>
-                  <h2 className="jamboree-host-title">
-                    Welcome to {board.name}!
-                  </h2>
-                  <p className="jamboree-host-body">
-                    Is this your first time playing here? I can give you a quick tour of this board&apos;s special gimmicks!
-                  </p>
+                <div className="board-welcome">
+                  <span className="board-kicker">{maxTurns} turns · {players.length} players</span>
+                  <h2>{board.name}</h2>
+                  <p>{boardId === 'skylineSpire' ? 'Ride a lift for 5 coins or take the long way up.' :
+                    boardId === 'tidepoolAtoll' ? 'Cross the reef at low tide before the water rises.' :
+                    'Race to the engine before the next carriage shift.'}</p>
+                  <button className="btn btn-primary" onClick={quickStart}>Quick start · Seat order</button>
                   <div className="jamboree-host-actions">
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => {
-                        setIntroStep('guide')
-                        setGuideSlideIdx(0)
-                      }}
-                    >
-                      Yes — Show Me!
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={startTurnOrderCeremony}
-                    >
-                      No, Let&apos;s Go!
-                    </button>
+                    <button className="btn btn-secondary" onClick={startTurnOrderCeremony}>Roll for order</button>
+                    <button className="btn btn-secondary" onClick={() => { setIntroStep('guide'); setGuideSlideIdx(0) }}>Tour</button>
                   </div>
-                </>
+                </div>
               ) : (
                 <>
                   <div className="jamboree-guide-meta">
@@ -3383,7 +3367,7 @@ export default function PartyGame({
             <div className="map-view-floating-bar" role="region" aria-label="Map overview controls">
               <div className="map-view-meta">
                 <StarIcon size={15} />
-                <span>Overview · ★ {starZoneLabel}</span>
+                <span>{route.length ? 'Gold path · ' + starZoneLabel : 'Reef closed until low tide'}</span>
                 <span className="star-cost-inline tabular">
                   (<CoinIcon size={14} />
                   <span>{activeStarCost}</span>)
@@ -3401,7 +3385,7 @@ export default function PartyGame({
 
           {phase === 'junction' && pendingJunction && (
             <div className="junction-floating-bar">
-              <div className="junction-title">Choose Your Path</div>
+              <div className="junction-title">Choose a route · {pendingJunction.stepsLeft} left</div>
               <div className="junction-btns">
                 {pendingJunction.options.map((optId) => {
                   const fromNode = board.nodeMap[pendingJunction.fromNodeId]
@@ -3413,11 +3397,9 @@ export default function PartyGame({
                     optId === 18
                   const cantAfford =
                     isLift && (activePlayer?.coins ?? 0) < EXPRESS_LIFT_COST
-                  const dist = board.shortestDistance(
-                    optId,
-                    starNodeId,
-                    gimmickState,
-                  )
+                  const balance = activePlayer.coins - (isLift ? EXPRESS_LIFT_COST : 0)
+                  const via = pathToStar(board, optId, starNodeId, gimmickState, balance)
+                  const outcome = previewBranch(board, optId, pendingJunction.stepsLeft, gimmickState, starNodeId)
                   return (
                     <button
                       key={optId}
@@ -3432,7 +3414,7 @@ export default function PartyGame({
                     >
                       <span>{label}</span>
                       <span className="junction-dist tabular">
-                        {dist} to ★
+                        {cantAfford ? 'Need 5 coins' : outcome + (via.length ? ' · ★ ' + via.length : ' · High tide')}
                       </span>
                     </button>
                   )
@@ -3482,7 +3464,7 @@ export default function PartyGame({
                 onClick={() => setIsViewingMap(true)}
               >
                 <CameraIcon size={16} />
-                <span>View Map</span>
+                <span>Map</span>
               </button>
             </div>
           )}

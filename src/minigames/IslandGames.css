@@ -1,0 +1,130 @@
+.island-run {
+  border-radius: 18px;
+  overflow: hidden;
+  background: #264481;
+  width: 100%;
+}
+.island-score {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 12px;
+  color: white;
+  font-weight: 900;
+}
+.island-score b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 42%;
+}
+.lane-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: clamp(148px, calc(100dvh - 176px), 420px);
+  background: url('/worlds/sky.webp') center/cover;
+  isolation: isolate;
+}
+.shore .lane-stage {
+  background-image: url('/worlds/sea.webp');
+  grid-template-rows: 1fr 1fr;
+}
+.lane-stage button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #145aac20;
+  border: 2px solid #fff9;
+  border-radius: 8px;
+  min-width: 0;
+  padding: 0;
+  touch-action: manipulation;
+}
+.lane-stage button b {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  border-radius: 50%;
+  background: #122459;
+  width: 26px;
+  height: 26px;
+  color: white;
+  font-weight: 900;
+  line-height: 26px;
+}
+.lane-stage img {
+  position: absolute;
+  height: 88%;
+  max-width: 96%;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 4px solid white;
+  box-shadow: 0 5px #06338388;
+  animation: crab 0.16s ease-out;
+}
+.lane-stage .fake {
+  filter: hue-rotate(240deg) brightness(0.7);
+  border: 5px dashed white;
+}
+.lane-stage .hit {
+  background: #41ff8ca6;
+}
+.lane-stage .miss {
+  background: #ec102aab;
+}
+.gold-gate {
+  position: absolute;
+  width: min(75%, 118px, 21dvh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: clamp(7px, 1.5vh, 14px) solid #ffe03a;
+  box-shadow:
+    0 0 0 3px #a86008,
+    inset 0 0 0 4px white,
+    0 0 22px 7px #ffff64;
+  top: 77%;
+  transform: translateY(-50%);
+  animation: fly-through var(--time) linear;
+}
+.flyer {
+  position: absolute;
+  top: 77%;
+  transform: translate(-50%, -50%);
+  width: min(24%, 110px, 22dvh);
+  pointer-events: none;
+  filter: drop-shadow(0 6px 4px #58205e7a);
+  transition: left 0.08s ease-out;
+}
+.beat-line {
+  background: #ffdf47;
+  height: 7px;
+  animation: drain var(--time) linear;
+  transform-origin: left;
+}
+@keyframes crab {
+  from {
+    transform: scale(0.6);
+  }
+}
+@keyframes fly-through {
+  from {
+    top: 5%;
+    transform: translateY(-50%) scale(0.55);
+  }
+}
+@keyframes drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flyer {
+    transition: none;
+  }
+  .gold-gate,
+  .lane-stage img {
+    animation: none;
+  }
+}

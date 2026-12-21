@@ -22,7 +22,7 @@ export const GILDED_EXPRESS_NODES = [
 
   // ===== CAR 2: LOUNGE CAR (x: -3.2 .. 3.2) =====
   { id: 4, x: -2.8, y: CAR_Y, z: 2.2, car: 'lounge', type: 'blue', next: [5] },
-  { id: 5, x: -1.0, y: CAR_Y, z: 2.2, car: 'lounge', type: 'shop', next: [6] },
+  { id: 5, x: -1.0, y: CAR_Y, z: 2.2, car: 'lounge', type: 'shop', next: [6, 25], branchLabels: { 6: 'Dining car', 25: 'Lounge battle' } },
   { id: 6, x: 0.8, y: CAR_Y, z: 2.2, car: 'lounge', type: 'event', next: [7] },
   { id: 7, x: 2.6, y: CAR_Y, z: 2.2, car: 'lounge', type: 'red', next: [8] },
   {
