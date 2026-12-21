@@ -310,12 +310,15 @@
 
 .ch-arena {
   position: relative;
+  z-index: 2;
   width: 100%;
   max-width: 360px;
   height: 200px;
   border-radius: 16px;
   overflow: hidden;
   border: 2.5px solid #1e293b;
+  cursor: pointer;
+  touch-action: manipulation;
   background:
     radial-gradient(circle at 20% 22%, rgba(255, 255, 255, 0.75) 0 1.5px, transparent 2px),
     radial-gradient(circle at 78% 18%, rgba(250, 204, 21, 0.85) 0 2px, transparent 2.5px),
@@ -323,6 +326,20 @@
     radial-gradient(circle at 35% 65%, rgba(244, 114, 182, 0.7) 0 1.5px, transparent 2px),
     linear-gradient(180deg, #1e1b4b 0%, #312e81 55%, #4338ca 100%);
   box-shadow: inset 0 0 24px rgba(15, 23, 42, 0.55);
+}
+
+.ch-backboard,
+.ch-rim,
+.ch-net,
+.ch-ball,
+.ch-feedback {
+  pointer-events: none;
+}
+
+.ch-shoot-btn {
+  position: relative;
+  z-index: 3;
+  touch-action: manipulation;
 }
 
 .ch-backboard {
