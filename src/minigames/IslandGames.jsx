@@ -5,10 +5,15 @@ import './IslandGames.css'
 
 const ROUNDS = 12
 const randomLane = (n) => Math.floor(Math.random() * n)
-const course = (size) =>
+const course = (size, turbo = false) =>
   Array.from({ length: ROUNDS }, (_, i) => {
     const lane = randomLane(size)
-    return { lane, decoy: (lane + 1 + randomLane(size - 1)) % size, duration: 1300 - i * 45 }
+    const rawDur = 1300 - i * 45
+    return {
+      lane,
+      decoy: (lane + 1 + randomLane(size - 1)) % size,
+      duration: turbo ? Math.max(620, Math.round(rawDur * 0.82)) : rawDur,
+    }
   })
 
 function scoreRound(score, hit) {
@@ -16,8 +21,10 @@ function scoreRound(score, hit) {
   return { streak, points: score.points + (hit ? (streak >= 3 ? 150 : 100) : 0) }
 }
 
-function IslandRun({ players, onFinish, flying }) {
-  const [track] = useState(() => course(flying ? 3 : 6))
+function IslandRun({ players, onFinish, flying, variant }) {
+  const isTurbo = variant?.id === 'turbo'
+  const isReverse = variant?.id === 'reverse'
+  const [track] = useState(() => course(flying ? 3 : 6, isTurbo))
   const [standings, setStandings] = useState([])
   const human = players.filter((p) => p.type === 'human')[standings.length]
   function record(points) {
@@ -50,12 +57,13 @@ function IslandRun({ players, onFinish, flying }) {
       finish={record}
       track={track}
       flying={flying}
+      reverse={isReverse}
       pass={standings.length > 0}
     />
   )
 }
 
-function Run({ player, finish, track, flying, pass }) {
+function Run({ player, finish, track, flying, reverse, pass }) {
   const [ready, setReady] = useState(!pass)
   const [beat, setBeat] = useState(0)
   const [lane, setLane] = useState(1)
@@ -80,10 +88,11 @@ function Run({ player, finish, track, flying, pass }) {
     function key(e) {
       if (e.repeat) return
       const n = Number(e.key) - 1
-      if (n >= 0 && n < size) choose(n)
+      if (n >= 0 && n < size) choose(reverse ? size - 1 - n : n)
       if (flying && ['ArrowRight', 'ArrowLeft'].includes(e.key)) {
         e.preventDefault()
-        choose(Math.min(2, Math.max(0, pick.current + (e.key === 'ArrowRight' ? 1 : -1))))
+        const delta = e.key === 'ArrowRight' ? 1 : -1
+        choose(Math.min(2, Math.max(0, pick.current + (reverse ? -delta : delta))))
       }
     }
     window.addEventListener('keydown', key)

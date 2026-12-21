@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MINIGAME_PAYOUTS } from '../config/economy'
 import { coinGain, diceLand, diceTick, specialSpace } from '../engine/sound'
-import { getMinigamePool, cover } from '../minigames'
+import { getMinigamePool, cover, stage as stageArt } from '../minigames'
 import { CoinIcon, CrownIcon, TrophyIcon } from './Icons'
 
 const WHEEL_PALETTE = [
@@ -56,6 +56,7 @@ export default function MinigameHost({
   round,
   players,
   minigame = null,
+  initialVariant = null,
   mode = 'snakes',
   pack = 'all',
   matchup = null,
@@ -282,6 +283,13 @@ export default function MinigameHost({
 
   const activeGame = selectedGame || wheelGames[0]
   const activeCategory = activeGame?.category || 'ffa'
+  const [variantSeed] = useState(() => Math.floor(Math.random() * 1000))
+  const activeVariant = useMemo(() => {
+    if (initialVariant) return initialVariant
+    const list = activeGame?.variants || []
+    if (list.length === 0) return { id: 'classic', label: 'Classic' }
+    return list[variantSeed % list.length]
+  }, [activeGame, initialVariant, variantSeed])
 
   const normalizedTeams = useMemo(() => {
     if (activeCategory === '2v2') {
@@ -596,6 +604,11 @@ export default function MinigameHost({
             <div className="mg-intro">
               <img className="mg-cover" alt="" src={cover(activeGame)}/>
               <h3 className="mg-title">{activeGame.name}</h3>
+              {activeVariant && (
+                <span className="mg-variant-pill">
+                  Variant: {activeVariant.label}
+                </span>
+              )}
               <p className="mg-desc">{activeGame.tagline}</p>
 
               <div className="mg-payout-strip" aria-label="Coin payouts">
@@ -638,12 +651,25 @@ export default function MinigameHost({
           )}
 
           {stage === 'playing' && (
-            <GameComponent
-              players={players}
-              category={activeCategory}
-              teams={normalizedTeams}
-              onFinish={handleFinish}
-            />
+            <div
+              className="mg-stage-frame"
+              style={{ backgroundImage: `url(${stageArt(activeGame)})` }}
+            >
+              <div className="mg-stage-content">
+                {activeVariant && (
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
+                    <span className="mg-variant-pill">{activeVariant.label}</span>
+                  </div>
+                )}
+                <GameComponent
+                  players={players}
+                  category={activeCategory}
+                  teams={normalizedTeams}
+                  variant={activeVariant}
+                  onFinish={handleFinish}
+                />
+              </div>
+            </div>
           )}
 
           {stage === 'podium' && (
